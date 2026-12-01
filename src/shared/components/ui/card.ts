@@ -1,6 +1,5 @@
 import type { Html } from "@effect/ui/html";
-
-import { cn } from "@/shared/lib/utils";
+import { cn } from "cn";
 
 type ClassOption = { readonly class?: string | undefined };
 

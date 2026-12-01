@@ -1,11 +1,3 @@
-import { cx } from "class-variance-authority";
-import type { ClassValue } from "class-variance-authority/types";
-import { twMerge } from "tailwind-merge";
-
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(cx(inputs));
-}
-
 export const focusRing =
   "focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid";
 

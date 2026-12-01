@@ -1,7 +1,8 @@
 import type { Html } from "@effect/ui/html";
 import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "cn";
 
-import { cn, focusRing } from "@/shared/lib/utils";
+import { focusRing } from "@/shared/lib/utils";
 
 const buttonVariants = cva(
   [

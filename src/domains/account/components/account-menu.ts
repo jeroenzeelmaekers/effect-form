@@ -1,6 +1,7 @@
 import { Command, Component, UiSchema } from "@effect/ui";
 import { Avatar, Menu } from "@effect/ui-kit";
 import { Html } from "@effect/ui/html";
+import { cn } from "cn";
 import { Effect, Layer, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Bug, Check, ChevronRight, Moon, Sun } from "lucide";
@@ -19,7 +20,6 @@ import {
   menuSeparatorClass,
   menuSubTriggerClass,
 } from "@/shared/components/ui/menu";
-import { cn } from "@/shared/lib/utils";
 import { Theme } from "@/shared/theme/theme";
 
 const DebugFlag = Schema.Literals(["simulation", "otel", "flags"]);

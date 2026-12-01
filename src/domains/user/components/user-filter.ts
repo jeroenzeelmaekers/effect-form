@@ -1,6 +1,7 @@
 import { Command, Mount, UiSchema } from "@effect/ui";
 import { Positioning } from "@effect/ui-kit";
 import { Html, HtmlCommand } from "@effect/ui/html";
+import { cn } from "cn";
 import { Schema } from "effect";
 import { X } from "lucide";
 
@@ -13,7 +14,7 @@ import {
 } from "@/domains/user/filter";
 import { Badge } from "@/shared/components/ui/badge";
 import { Icon } from "@/shared/components/ui/icon";
-import { booleanAttribute, cn } from "@/shared/lib/utils";
+import { booleanAttribute } from "@/shared/lib/utils";
 
 interface Suggestion {
   readonly label: string;

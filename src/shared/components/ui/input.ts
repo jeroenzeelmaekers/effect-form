@@ -1,6 +1,7 @@
 import type { Html } from "@effect/ui/html";
+import { cn } from "cn";
 
-import { cn, focusRing } from "@/shared/lib/utils";
+import { focusRing } from "@/shared/lib/utils";
 
 export const inputClass = cn(
   focusRing,

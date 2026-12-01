@@ -3,12 +3,12 @@ import {
   paginationRange,
   type PaginationRangeItem,
 } from "@ui-sdk/core/pagination";
+import { cn } from "cn";
 import { Schema } from "effect";
 import { ChevronLeft, ChevronRight, Ellipsis } from "lucide";
 
 import { Button } from "@/shared/components/ui/button";
 import { Icon } from "@/shared/components/ui/icon";
-import { cn } from "@/shared/lib/utils";
 
 export const PaginationElement = Html.customElement({
   tag: "ui-pagination",

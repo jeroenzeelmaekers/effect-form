@@ -1,7 +1,8 @@
 import type { Html } from "@effect/ui/html";
 import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "cn";
 
-import { booleanAttribute, cn } from "@/shared/lib/utils";
+import { booleanAttribute } from "@/shared/lib/utils";
 
 type ClassOption = { readonly class?: string | undefined };
 

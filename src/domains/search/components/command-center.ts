@@ -1,6 +1,7 @@
 import { Command, Component, Router, UiSchema } from "@effect/ui";
 import { Dialog } from "@effect/ui-kit";
 import { Html, HtmlSubscription } from "@effect/ui/html";
+import { cn } from "cn";
 import { Effect, Layer, Option, Schema } from "effect";
 import { LoaderCircle, Search, X } from "lucide";
 
@@ -13,7 +14,7 @@ import {
   InputGroupAddon,
 } from "@/shared/components/ui/input-group";
 import { Kbd } from "@/shared/components/ui/kbd";
-import { cn, overlayMotion } from "@/shared/lib/utils";
+import { overlayMotion } from "@/shared/lib/utils";
 
 const AppNavigation = Router.navigable(AppRoute);
 

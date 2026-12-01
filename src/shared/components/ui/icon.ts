@@ -1,7 +1,6 @@
 import type { Html } from "@effect/ui/html";
+import { cn } from "cn";
 import type { IconNode } from "lucide";
-
-import { cn } from "@/shared/lib/utils";
 
 export const Icon = <M>(
   h: Html.H<M>,

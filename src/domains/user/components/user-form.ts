@@ -7,6 +7,7 @@ import {
 } from "@effect/ui";
 import { Select } from "@effect/ui-kit";
 import { Html, HtmlCommand } from "@effect/ui/html";
+import { cn } from "cn";
 import { Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Check, ChevronDown } from "lucide";
@@ -48,7 +49,7 @@ import {
   selectTriggerClass,
   selectValueClass,
 } from "@/shared/components/ui/select";
-import { cn, trueAttribute } from "@/shared/lib/utils";
+import { trueAttribute } from "@/shared/lib/utils";
 
 const Rule = Validation.Rule;
 
