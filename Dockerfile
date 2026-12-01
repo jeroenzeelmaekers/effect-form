@@ -12,7 +12,8 @@ ARG VITE_OTLP_BASE_URL
 ARG VITE_PUBLIC_POSTHOG_KEY
 ARG VITE_PUBLIC_POSTHOG_HOST
 
-RUN vp run build
+RUN vp run build \
+  && node tools/csp/write-csp.mjs dist /app/csp.conf
 
 # --- Serve stage ---
 FROM nginx:1-alpine AS serve
@@ -20,6 +21,8 @@ FROM nginx:1-alpine AS serve
 RUN apk add --no-cache gettext openssl
 
 COPY nginx.conf /etc/nginx/nginx.conf.template
+COPY nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
+COPY --from=build /app/csp.conf /etc/nginx/snippets/csp.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 
 ENV API_URL=""

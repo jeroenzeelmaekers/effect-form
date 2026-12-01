@@ -25,15 +25,8 @@ pnpm install --frozen-lockfile
 vp dev
 ```
 
-Install the Playwright browsers if you plan to run browser tests:
-
-```sh
-pnpm exec playwright install chromium firefox webkit
-```
-
-Playwright uses its standard browser cache. The Nix shell does not start Docker
-or the observability services; use `docker compose up` separately if you need
-them.
+The Nix shell does not start Docker or the observability services; use
+`docker compose up` separately if you need them.
 
 ## Docker
 

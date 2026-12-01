@@ -1,8 +1,20 @@
-import { Context, Effect, Layer, Schema, SubscriptionRef } from "effect";
+import { Context, Effect, Layer, Option, Ref, Schema } from "effect";
 import { LanguageModel, Tool, Toolkit } from "effect/ai";
 
-import { NavigationService } from "@/domains/search/navigation-service";
-import { FilterRef } from "@/domains/user/filter-ref";
+/**
+ * The filter query the model asked for through `show_users` during the
+ * prompt being processed, or `None` when it has not called the tool.
+ *
+ * The tool handler only records the request here. `processPrompt` returns it,
+ * and the command center navigates, so the URL stays the only owner of the
+ * active filter.
+ */
+class RequestedFilter extends Context.Service<
+  RequestedFilter,
+  Ref.Ref<Option.Option<string>>
+>()("effect-form/domains/search/RequestedFilter") {
+  static readonly layer = Layer.effect(this, Ref.make(Option.none<string>()));
+}
 
 /**
  * Tool that Claude can call to navigate to the users list and apply a filter.
@@ -36,19 +48,13 @@ const CommandToolkit = Toolkit.make(ShowUsersTool);
 
 const CommandToolkitLayer = CommandToolkit.toLayer(
   Effect.gen(function* () {
-    const filterRef = yield* FilterRef;
-    const nav = yield* NavigationService;
+    const requested = yield* RequestedFilter;
 
     return CommandToolkit.of({
       show_users: Effect.fn("CommandToolkit.show_users")(function* (params: {
         readonly filterQuery: string;
       }) {
-        // Navigate first so UserFilter mounts and subscribes to FilterRef
-        // *before* we write the new value. SubscriptionRef.changes only
-        // emits subsequent updates, so if we set before navigation the
-        // freshly-mounted component would miss the emission.
-        yield* nav.navigate("/");
-        yield* SubscriptionRef.set(filterRef, params.filterQuery);
+        yield* Ref.set(requested, Option.some(params.filterQuery));
       }),
     });
   }),
@@ -70,20 +76,21 @@ If the user asks for something unrelated to users or navigation, still call show
 Always call the show_users tool — do not respond with plain text.`;
 
 interface CommandServiceInterface {
-  readonly processPrompt: (prompt: string) => Effect.Effect<void>;
+  /**
+   * Sends the prompt to the model and resolves with the filter query it
+   * asked to show, or `None` when it did not call `show_users`.
+   */
+  readonly processPrompt: (
+    prompt: string,
+  ) => Effect.Effect<Option.Option<string>>;
 }
 
 /**
- * Service that processes a natural-language prompt from the command center
- * and invokes the appropriate tool calls (navigation + filtering) as
- * side-effects within the Effect runtime.
+ * Service that turns a natural-language prompt from the command center into
+ * a user filter query, by letting the model call the `show_users` tool.
  *
- * The component calling this service only needs to handle loading/error states —
- * all navigation and filter logic lives here.
- *
- * Depends on `FilterRef` and `NavigationService` being provided externally
- * (i.e. via the top-level runtime layer) so they can be shared with other parts
- * of the application.
+ * The service performs no navigation: the caller applies the returned filter
+ * by navigating to the users page with it in the URL.
  */
 export class CommandService extends Context.Service<
   CommandService,
@@ -93,6 +100,7 @@ export class CommandService extends Context.Service<
     this,
     Effect.gen(function* () {
       const toolkit = yield* CommandToolkit;
+      const requested = yield* RequestedFilter;
 
       const processPrompt = Effect.fn("CommandService.processPrompt")(
         function* (prompt: string) {
@@ -100,7 +108,9 @@ export class CommandService extends Context.Service<
             () => import("@/domains/ai/language-model"),
           );
 
-          return yield* LanguageModel.generateText({
+          yield* Ref.set(requested, Option.none());
+
+          yield* LanguageModel.generateText({
             prompt: [
               { role: "system", content: SYSTEM_PROMPT },
               { role: "user", content: prompt },
@@ -108,10 +118,10 @@ export class CommandService extends Context.Service<
             toolkit,
           }).pipe(
             Effect.asVoid,
-            // The tool handler (filter + navigation) runs before generateText
-            // resolves. If the library fails to decode the response metadata
-            // (a known @effect/ai-anthropic bug with the `caller.toolId`
-            // field), the side-effects have already succeeded — log and ignore.
+            // The tool handler runs before generateText resolves. If the
+            // library fails to decode the response metadata (a known
+            // @effect/ai-anthropic bug with the `caller.toolId` field), the
+            // requested filter was already recorded — log and ignore.
             Effect.catchTag("AiError", (e) =>
               Effect.logWarning(
                 `AiError suppressed (known @effect/ai-anthropic caller.toolId bug): ${e.message}`,
@@ -119,10 +129,15 @@ export class CommandService extends Context.Service<
             ),
             Effect.provide(LanguageModelLive),
           );
+
+          return yield* Ref.get(requested);
         },
       );
 
       return CommandService.of({ processPrompt });
     }),
-  ).pipe(Layer.provide(CommandToolkitLayer));
+  ).pipe(
+    Layer.provide(CommandToolkitLayer),
+    Layer.provide(RequestedFilter.layer),
+  );
 }

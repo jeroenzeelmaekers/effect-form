@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" style="color-scheme: light dark">
+<html>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,11 +9,8 @@
       media="(prefers-color-scheme: light)" />
     <meta
       name="theme-color"
-      content="#292524"
+      content="#0c0a09"
       media="(prefers-color-scheme: dark)" />
-    <meta
-      name="description"
-      content="Demo application of an form w/ data fetching in Effect" />
     <meta name="author" content="Jeroen Zeelmaekers" />
     <link
       rel="preload"
@@ -21,33 +18,38 @@
       as="font"
       type="font/woff2"
       crossorigin />
-    <title>Effect Form - Demo</title>
+    <!-- Linked here rather than imported from the entry module, so the
+         server-rendered page is styled before any JavaScript runs. -->
+    <link rel="stylesheet" href="/src/index.css" />
+    <!-- Applies a theme the user pinned before the first paint: the class on
+         <html> sets `color-scheme` (see index.css), and the theme-color metas
+         take the matching background. Without a stored theme, or without
+         JavaScript, the page follows the OS through the media queries.
+         `applyThemeColor` in src/shared/theme/theme.ts keeps the metas in
+         sync after a change. -->
     <script>
       (function () {
         try {
-          const storageKey = "theme-preference";
-          const theme = localStorage.getItem(storageKey);
-          const systemDark = window.matchMedia(
-            "(prefers-color-scheme: dark)",
-          ).matches;
+          const theme = localStorage.getItem("theme-preference");
+          const colors = { light: "#ffffff", dark: "#0c0a09" };
 
-          if (
-            theme === "dark" ||
-            (theme === "system" && systemDark) ||
-            (!theme && systemDark)
-          ) {
-            document.documentElement.classList.add("dark");
-          } else {
-            document.documentElement.classList.add("light");
-          }
+          if (theme !== "light" && theme !== "dark") return;
+
+          document.documentElement.classList.add(theme);
+
+          document
+            .querySelectorAll('meta[name="theme-color"]')
+            .forEach(function (meta) {
+              meta.content = colors[theme];
+            });
         } catch {
-          document.documentElement.classList.add("light");
+          // Storage unavailable: follow the OS.
         }
       })();
     </script>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <div id="root"><!--app-html--></div>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

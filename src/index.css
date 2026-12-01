@@ -1,6 +1,4 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
 @font-face {
   font-family: "Nunito Sans";
   src: url("/fonts/NunitoSans.woff2") format("woff2");
@@ -17,75 +15,113 @@
   font-display: swap;
 }
 
-@custom-variant dark (&:is(.dark *));
+/*
+ * Dark styles apply when the user picked dark (`.dark` on `<html>`), or when
+ * no explicit light choice was made and the OS prefers dark. The second
+ * branch keeps dark mode working before (or without) JavaScript.
+ */
+@custom-variant dark {
+  &:is(.dark *) {
+    @slot;
+  }
 
+  @media (prefers-color-scheme: dark) {
+    &:is(:root:not(.light) *) {
+      @slot;
+    }
+  }
+}
+
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/*
+ * The tokens hold both schemes through `light-dark()`, which picks a value
+ * from the used `color-scheme`. `light dark` follows the OS, and the
+ * `.light` / `.dark` class the theme picker puts on `<html>` pins one, so the
+ * colors, the native controls and the scrollbars all follow the same choice.
+ *
+ * Contrast (WCAG 2): primary/accent with their foreground ≥ 4.9:1 in both
+ * schemes, `text-primary` on the background ≥ 5.2:1, and `--input` and
+ * `--ring` ≥ 3:1 against the background and cards.
+ */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.147 0.004 49.25);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.147 0.004 49.25);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.147 0.004 49.25);
-  --primary: oklch(0.646 0.222 41.116);
-  --primary-foreground: oklch(0.98 0.016 73.684);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.97 0.001 106.424);
-  --muted-foreground: oklch(0.553 0.013 58.071);
-  --accent: oklch(0.646 0.222 41.116);
-  --accent-foreground: oklch(0.98 0.016 73.684);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.923 0.003 48.717);
-  --input: oklch(0.923 0.003 48.717);
-  --ring: oklch(0.709 0.01 56.259);
+  color-scheme: light dark;
+
+  --background: light-dark(oklch(1 0 0), oklch(0.147 0.004 49.25));
+  --foreground: light-dark(
+    oklch(0.147 0.004 49.25),
+    oklch(0.985 0.001 106.423)
+  );
+  --card: light-dark(oklch(1 0 0), oklch(0.216 0.006 56.043));
+  --card-foreground: light-dark(
+    oklch(0.147 0.004 49.25),
+    oklch(0.985 0.001 106.423)
+  );
+  --popover: light-dark(oklch(1 0 0), oklch(0.216 0.006 56.043));
+  --popover-foreground: light-dark(
+    oklch(0.147 0.004 49.25),
+    oklch(0.985 0.001 106.423)
+  );
+  --primary: light-dark(oklch(0.553 0.195 38.402), oklch(0.705 0.213 47.604));
+  --primary-foreground: light-dark(
+    oklch(0.98 0.016 73.684),
+    oklch(0.147 0.004 49.25)
+  );
+  /* Darkens on hover, so the foreground keeps its contrast. */
+  --primary-hover: color-mix(in oklab, var(--primary), black 12%);
+  --secondary: light-dark(
+    oklch(0.967 0.001 286.375),
+    oklch(0.274 0.006 286.033)
+  );
+  --secondary-foreground: light-dark(
+    oklch(0.21 0.006 285.885),
+    oklch(0.985 0 0)
+  );
+  --muted: light-dark(oklch(0.97 0.001 106.424), oklch(0.268 0.007 34.298));
+  --muted-foreground: light-dark(
+    oklch(0.553 0.013 58.071),
+    oklch(0.709 0.01 56.259)
+  );
+  --accent: var(--primary);
+  --accent-foreground: var(--primary-foreground);
+  --destructive: light-dark(
+    oklch(0.577 0.245 27.325),
+    oklch(0.704 0.191 22.216)
+  );
+  --border: light-dark(oklch(0.923 0.003 48.717), oklch(1 0 0 / 10%));
+  /* The boundary of form controls: ≥ 3:1 against the page and cards. */
+  --input: light-dark(oklch(0.65 0.01 56.259), oklch(0.52 0.01 56.259));
+  /* The focus outline: ≥ 3:1 against the page and cards. */
+  --ring: light-dark(oklch(0.553 0.013 58.071), oklch(0.709 0.01 56.259));
   --chart-1: oklch(0.837 0.128 66.29);
   --chart-2: oklch(0.705 0.213 47.604);
   --chart-3: oklch(0.646 0.222 41.116);
   --chart-4: oklch(0.553 0.195 38.402);
   --chart-5: oklch(0.47 0.157 37.304);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0.001 106.423);
-  --sidebar-foreground: oklch(0.147 0.004 49.25);
-  --sidebar-primary: oklch(0.646 0.222 41.116);
-  --sidebar-primary-foreground: oklch(0.98 0.016 73.684);
-  --sidebar-accent: oklch(0.646 0.222 41.116);
-  --sidebar-accent-foreground: oklch(0.98 0.016 73.684);
-  --sidebar-border: oklch(0.923 0.003 48.717);
-  --sidebar-ring: oklch(0.709 0.01 56.259);
+  --sidebar: light-dark(oklch(0.985 0.001 106.423), oklch(0.216 0.006 56.043));
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 }
 
-.dark {
-  --background: oklch(0.147 0.004 49.25);
-  --foreground: oklch(0.985 0.001 106.423);
-  --card: oklch(0.216 0.006 56.043);
-  --card-foreground: oklch(0.985 0.001 106.423);
-  --popover: oklch(0.216 0.006 56.043);
-  --popover-foreground: oklch(0.985 0.001 106.423);
-  --primary: oklch(0.705 0.213 47.604);
-  --primary-foreground: oklch(0.98 0.016 73.684);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.268 0.007 34.298);
-  --muted-foreground: oklch(0.709 0.01 56.259);
-  --accent: oklch(0.705 0.213 47.604);
-  --accent-foreground: oklch(0.98 0.016 73.684);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.553 0.013 58.071);
-  --chart-1: oklch(0.837 0.128 66.29);
-  --chart-2: oklch(0.705 0.213 47.604);
-  --chart-3: oklch(0.646 0.222 41.116);
-  --chart-4: oklch(0.553 0.195 38.402);
-  --chart-5: oklch(0.47 0.157 37.304);
-  --sidebar: oklch(0.216 0.006 56.043);
-  --sidebar-foreground: oklch(0.985 0.001 106.423);
-  --sidebar-primary: oklch(0.705 0.213 47.604);
-  --sidebar-primary-foreground: oklch(0.98 0.016 73.684);
-  --sidebar-accent: oklch(0.705 0.213 47.604);
-  --sidebar-accent-foreground: oklch(0.98 0.016 73.684);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.553 0.013 58.071);
+:root.light {
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -115,6 +151,7 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -139,6 +176,11 @@
   }
   html {
     @apply font-sans;
+
+    /* Scales the fallback font to Nunito Sans' x-height (484/1000 units) while
+       the web font loads, so the swap doesn't shift the layout. `from-font`
+       would measure the fallback itself until Nunito Sans arrives. */
+    font-size-adjust: 0.484;
   }
 
   /* Performance: defer rendering of off-screen table rows (Section 6.2) */
