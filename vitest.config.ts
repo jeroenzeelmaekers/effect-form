@@ -1,32 +1,8 @@
-import { redact } from "@tanstack/redact/vite";
-import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite-plus";
-import { playwright } from "vite-plus/test/browser-playwright";
-
-const isCoverage = process.argv.includes("--coverage");
-
-// Coverage runs Chromium only to keep CI/runtime fast and stable; cross-browser coverage adds little value here.
-function getBrowserInstances() {
-  if (isCoverage) {
-    return [{ browser: "chromium" as const, name: "blink" }];
-  }
-
-  return [
-    { browser: "chromium" as const, name: "blink" },
-    { browser: "firefox" as const, name: "gecko" },
-    { browser: "webkit" as const, name: "webkit" },
-  ];
-}
-
-const browserInstances = getBrowserInstances();
 
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,
-  },
-  optimizeDeps: {
-    entries: ["src/**/*.test.tsx"],
-    include: ["nuqs/adapters/testing"],
   },
   test: {
     coverage: {
@@ -34,6 +10,8 @@ export default defineConfig({
       reporter: ["text", "json", "json-summary"],
       reportsDirectory: "coverage",
     },
+    // Component tests run on Effect UI's Story and Scene, which need neither
+    // a DOM nor a browser, so every test runs in Node.
     projects: [
       {
         extends: true,
@@ -42,30 +20,6 @@ export default defineConfig({
           globals: true,
           environment: "node",
           include: ["src/**/*.test.ts"],
-        },
-      },
-      {
-        extends: true,
-        plugins: [
-          react({ compiler: true }),
-          redact({
-            features: {
-              activity: false,
-              fragmentRefs: false,
-              hydration: false,
-            },
-          }),
-        ],
-        test: {
-          name: "browser",
-          include: ["src/**/*.test.tsx"],
-          browser: {
-            enabled: true,
-            provider: playwright(),
-            headless: true,
-            screenshotFailures: false,
-            instances: browserInstances,
-          },
         },
       },
     ],

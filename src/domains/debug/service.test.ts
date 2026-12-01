@@ -59,7 +59,11 @@ describe("DebugSettings schema", () => {
 describe("getDebugSettingsSync", () => {
   it("should return false defaults when localStorage is empty", () => {
     const settings = getDebugSettingsSync();
-    expect(settings).toEqual({ simulationEnabled: false, otelEnabled: false });
+    expect(settings).toEqual({
+      simulationEnabled: false,
+      otelEnabled: false,
+      flagsForced: false,
+    });
   });
 
   it("should read simulationEnabled=true from localStorage", () => {
@@ -74,11 +78,22 @@ describe("getDebugSettingsSync", () => {
     expect(settings.otelEnabled).toBe(true);
   });
 
+  it("should read flagsForced=true from localStorage", () => {
+    localStorage.setItem("debug:flags:v1", "true");
+    const settings = getDebugSettingsSync();
+    expect(settings.flagsForced).toBe(true);
+  });
+
   it("should return false when values are explicitly 'false'", () => {
     localStorage.setItem("debug:simulation:v1", "false");
     localStorage.setItem("debug:otel:v1", "false");
+    localStorage.setItem("debug:flags:v1", "false");
     const settings = getDebugSettingsSync();
-    expect(settings).toEqual({ simulationEnabled: false, otelEnabled: false });
+    expect(settings).toEqual({
+      simulationEnabled: false,
+      otelEnabled: false,
+      flagsForced: false,
+    });
   });
 
   it("should fall back to false for unrecognised stored values", () => {
@@ -107,6 +122,7 @@ describe("DebugService", () => {
       expect(settings).toEqual({
         simulationEnabled: false,
         otelEnabled: false,
+        flagsForced: false,
       });
     });
 
@@ -122,7 +138,11 @@ describe("DebugService", () => {
         }),
       );
 
-      expect(settings).toEqual({ simulationEnabled: true, otelEnabled: true });
+      expect(settings).toEqual({
+        simulationEnabled: true,
+        otelEnabled: true,
+        flagsForced: false,
+      });
     });
   });
 
@@ -159,6 +179,19 @@ describe("DebugService", () => {
         }),
       );
       expect(localStorage.getItem("debug:otel:v1")).toBe("true");
+      expect(reload).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe("setFlagsForced", () => {
+    it("should write the value to localStorage and reload", async () => {
+      await run(
+        Effect.gen(function* () {
+          const service = yield* DebugService;
+          yield* service.setFlagsForced(true);
+        }),
+      );
+      expect(localStorage.getItem("debug:flags:v1")).toBe("true");
       expect(reload).toHaveBeenCalledOnce();
     });
   });

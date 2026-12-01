@@ -4,7 +4,7 @@
   "bracketSameLine": true,
   "sortTailwindcss": {
     "attributes": ["class", "className"],
-    "functions": ["clsx", "cn", "cva"]
+    "functions": ["cn", "cva", "cx"]
   },
   "sortPackageJson": {
     "sortScripts": true
@@ -22,7 +22,6 @@
   },
   "ignorePatterns": [
     "index.html",
-    "src/routeTree.gen.ts",
     "observability/**",
     ".opencode/**",
     "tools/oxlint/anti-slop/**"

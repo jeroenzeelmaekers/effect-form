@@ -3,6 +3,7 @@ import { Context, Effect, Layer, Schema } from "effect";
 const STORAGE_KEYS = {
   simulation: "debug:simulation:v1",
   otel: "debug:otel:v1",
+  flags: "debug:flags:v1",
 } as const;
 
 /**
@@ -16,10 +17,13 @@ const STORAGE_KEYS = {
  *   simulation layer which randomly injects errors and latency.
  * - `otelEnabled` — when `true`, the OpenTelemetry tracing/logging layer is
  *   included in the application runtime.
+ * - `flagsForced` — when `true` in development, every remote feature flag
+ *   reads as enabled, so gated features can be used without PostHog.
  */
 export const DebugSettings = Schema.Struct({
   simulationEnabled: Schema.Boolean,
   otelEnabled: Schema.Boolean,
+  flagsForced: Schema.Boolean,
 });
 
 /** TypeScript type inferred from the `DebugSettings` schema. */
@@ -59,6 +63,7 @@ const writeBoolean = (key: string, value: boolean): void => {
 export const getDebugSettingsSync = (): DebugSettings => ({
   simulationEnabled: readBoolean(STORAGE_KEYS.simulation, false),
   otelEnabled: readBoolean(STORAGE_KEYS.otel, false),
+  flagsForced: readBoolean(STORAGE_KEYS.flags, false),
 });
 
 /**
@@ -67,18 +72,20 @@ export const getDebugSettingsSync = (): DebugSettings => ({
  * - `get` — returns the current debug settings as an `Effect`.
  * - `setSimulationEnabled` — persists the simulation toggle and reloads the page.
  * - `setOtelEnabled` — persists the OTel toggle and reloads the page.
+ * - `setFlagsForced` — persists the feature flag override and reloads the page.
  */
 export interface DebugServiceInterface {
   readonly get: Effect.Effect<DebugSettings>;
   readonly setSimulationEnabled: (enabled: boolean) => Effect.Effect<void>;
   readonly setOtelEnabled: (enabled: boolean) => Effect.Effect<void>;
+  readonly setFlagsForced: (enabled: boolean) => Effect.Effect<void>;
 }
 
 /**
  * Effect service that manages debug feature flags backed by `localStorage`.
  *
- * Changing either flag via `setSimulationEnabled` or `setOtelEnabled` writes
- * the new value to `localStorage` and triggers a full page reload so that the
+ * Changing a flag via `setSimulationEnabled`, `setOtelEnabled` or
+ * `setFlagsForced` writes the new value to `localStorage` and triggers a full page reload so that the
  * application runtime is reconstructed with the updated settings.
  *
  * @example
@@ -111,10 +118,20 @@ export class DebugService extends Context.Service<
       });
     });
 
+    const setFlagsForced = Effect.fn("DebugService.setFlagsForced")(function* (
+      enabled: boolean,
+    ) {
+      yield* Effect.sync(() => {
+        writeBoolean(STORAGE_KEYS.flags, enabled);
+        window.location.reload();
+      });
+    });
+
     return {
       get,
       setSimulationEnabled,
       setOtelEnabled,
+      setFlagsForced,
     } as const;
   }),
 }) {
