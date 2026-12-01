@@ -7,8 +7,8 @@ import { cn } from "cn";
 import { Schema } from "effect";
 import { ChevronLeft, ChevronRight, Ellipsis } from "lucide";
 
-import { Button } from "@/shared/components/ui/button";
-import { Icon } from "@/shared/components/ui/icon";
+import { Button } from "@/shared/ui/button";
+import { Icon } from "@/shared/ui/icon";
 
 export const PaginationElement = Html.customElement({
   tag: "ui-pagination",

@@ -1,4 +1,6 @@
-import { Context, Effect, Layer, Schema } from "effect";
+import { Context, Effect, Layer, Option, Schema } from "effect";
+
+import { readStorage, writeStorage } from "@/shared/lib/storage";
 
 const STORAGE_KEYS = {
   simulation: "debug:simulation:v1",
@@ -18,27 +20,21 @@ export interface DebugSettings extends Schema.Schema.Type<
   typeof DebugSettings
 > {}
 
-const readBoolean = (key: StorageKey, defaultValue: boolean): boolean => {
-  try {
-    const stored = localStorage.getItem(key);
+const decodeBoolean = Schema.decodeUnknownOption(
+  Schema.Literals(["true", "false"]),
+);
 
-    if (stored === "true") return true;
+const readBoolean = (key: StorageKey, defaultValue: boolean): boolean =>
+  readStorage(key).pipe(
+    Option.flatMap(decodeBoolean),
+    Option.match({
+      onNone: () => defaultValue,
+      onSome: (stored) => stored === "true",
+    }),
+  );
 
-    if (stored === "false") return false;
-  } catch {
-    return defaultValue;
-  }
-
-  return defaultValue;
-};
-
-const writeBoolean = (key: StorageKey, value: boolean): void => {
-  try {
-    localStorage.setItem(key, String(value));
-  } catch {
-    return;
-  }
-};
+const writeBoolean = (key: StorageKey, value: boolean): void =>
+  writeStorage(key, Option.some(String(value)));
 
 export const getDebugSettingsSync = (): DebugSettings => ({
   simulationEnabled: readBoolean(STORAGE_KEYS.simulation, false),

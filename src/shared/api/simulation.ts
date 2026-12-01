@@ -7,29 +7,33 @@ import {
   ProblemDetails,
 } from "effect/http";
 
-import { ProblemType } from "./errors";
+import { HttpStatus, Problem } from "./errors";
+
+const SIMULATED_LATENCY = "3 seconds";
+
+const SIMULATED_INSTANCE = "/users";
+
+const FailureRate = {
+  network: 0.2,
+  notFound: 0.15,
+  validation: 0.1,
+} as const;
 
 const mockProblemDetails = {
   notFound: {
-    type: ProblemType.notFound,
-    title: "Resource Not Found",
-    status: 404,
+    ...Problem.notFound,
     detail: "The requested users collection could not be found.",
-    instance: "/users",
+    instance: SIMULATED_INSTANCE,
   },
   validation: {
-    type: ProblemType.validation,
-    title: "Validation Failed",
-    status: 422,
+    ...Problem.validation,
     detail: "The request payload contains invalid data.",
-    instance: "/users",
+    instance: SIMULATED_INSTANCE,
   },
   serverError: {
-    type: "https://api.example.com/problems/internal-error",
-    title: "Internal Server Error",
-    status: 500,
+    ...Problem.internalError,
     detail: "An unexpected error occurred while processing your request.",
-    instance: "/users",
+    instance: SIMULATED_INSTANCE,
   },
 } satisfies Record<string, ProblemDetails.ProblemDetails>;
 
@@ -61,7 +65,7 @@ export const simulateRequest = (
   Effect.gen(function* () {
     const random = yield* Random.next;
 
-    if (random < 0.2) {
+    if (random < FailureRate.network) {
       return yield* new HttpClientError.HttpClientError({
         reason: new HttpClientError.TransportError({
           request,
@@ -70,16 +74,27 @@ export const simulateRequest = (
       });
     }
 
-    if (random < 0.35) {
-      return createMockResponse(request, 404, mockProblemDetails.notFound);
+    if (random < FailureRate.network + FailureRate.notFound) {
+      return createMockResponse(
+        request,
+        HttpStatus.notFound,
+        mockProblemDetails.notFound,
+      );
     }
 
-    if (random < 0.45) {
-      return createMockResponse(request, 422, mockProblemDetails.validation);
+    if (
+      random <
+      FailureRate.network + FailureRate.notFound + FailureRate.validation
+    ) {
+      return createMockResponse(
+        request,
+        HttpStatus.unprocessableEntity,
+        mockProblemDetails.validation,
+      );
     }
 
     return yield* execute(request);
-  }).pipe(Effect.delay("3 seconds"));
+  }).pipe(Effect.delay(SIMULATED_LATENCY));
 
 export const withSimulation = (
   client: HttpClient.HttpClient,

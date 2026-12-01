@@ -8,9 +8,11 @@ import { type User, UserId } from "@/domains/user/model";
 import {
   NetworkError,
   NotFoundError,
+  RequestTimeoutError,
+  UnexpectedStatusError,
   ValidationError,
 } from "@/shared/api/errors";
-import { PaginationElement } from "@/shared/components/ui/pagination";
+import { PaginationElement } from "@/shared/ui/pagination";
 
 import { PAGE_SIZE, RefetchUsers, UserListNoDeps } from "./user-list";
 
@@ -345,6 +347,33 @@ describe("UserList", () => {
           .toHaveText("Invalid data received")
           .expect(link)
           .toHaveAttribute("href", /trace-3/);
+      }),
+    );
+
+    it.effect("shows timeout error with trace id", () =>
+      Effect.gen(function* () {
+        const s = yield* makeScene();
+
+        s.loadFailed("users", new RequestTimeoutError({ traceId: "trace-4" }))
+          .expect(errorTitle)
+          .toHaveText("Request timed out")
+          .expect(link)
+          .toHaveAttribute("href", /trace-4/);
+      }),
+    );
+
+    it.effect("shows server error with status and trace id", () =>
+      Effect.gen(function* () {
+        const s = yield* makeScene();
+
+        s.loadFailed(
+          "users",
+          new UnexpectedStatusError({ status: 503, traceId: "trace-5" }),
+        )
+          .expect(errorTitle)
+          .toHaveText("Server error")
+          .expect(link)
+          .toHaveAttribute("href", /trace-5/);
       }),
     );
   });

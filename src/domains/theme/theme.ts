@@ -1,5 +1,7 @@
 import { Command } from "@effect/ui";
-import { Effect, Schema, Stream } from "effect";
+import { Effect, Option, Schema, Stream } from "effect";
+
+import { readStorage, writeStorage } from "@/shared/lib/storage";
 
 export const Theme = Schema.Literals(["light", "dark", "system"]);
 
@@ -9,19 +11,19 @@ const STORAGE_KEY = "theme-preference";
 
 const THEME_COLORS = { light: "#ffffff", dark: "#0c0a09" } as const;
 
-const isTheme = Schema.is(Theme);
+const storedValue = (theme: Theme): Option.Option<Theme> => {
+  if (theme === "system") return Option.none();
 
-export const readStoredTheme = (): Theme => {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-
-    if (isTheme(stored)) return stored;
-
-    return "system";
-  } catch {
-    return "system";
-  }
+  return Option.some(theme);
 };
+
+const decodeTheme = Schema.decodeUnknownOption(Theme);
+
+export const readStoredTheme = (): Theme =>
+  readStorage(STORAGE_KEY).pipe(
+    Option.flatMap(decodeTheme),
+    Option.getOrElse((): Theme => "system"),
+  );
 
 const touchesTheme = (event: StorageEvent) =>
   event.key === STORAGE_KEY || event.key === null;
@@ -53,17 +55,7 @@ export const StoreTheme = Command.make(
   "theme/StoreTheme",
   { args: { theme: Theme } },
   ({ theme }) =>
-    Effect.sync(() => {
-      try {
-        if (theme === "system") {
-          localStorage.removeItem(STORAGE_KEY);
-
-          return;
-        }
-
-        localStorage.setItem(STORAGE_KEY, theme);
-      } catch {}
-    }),
+    Effect.sync(() => writeStorage(STORAGE_KEY, storedValue(theme))),
 );
 
 export const ApplyThemeColor = Command.make(

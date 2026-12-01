@@ -3,12 +3,12 @@ import { Effect, Fiber, Layer } from "effect";
 import { TestClock } from "effect/testing";
 
 import { PostService } from "@/domains/post/service";
-import { NetworkError, ValidationError } from "@/shared/api/errors";
+import { RequestTimeoutError, ValidationError } from "@/shared/api/errors";
 import {
   createMockApiClient,
   createMockResponse,
   type MockHandler,
-} from "@/test/mock-client";
+} from "@/shared/api/mock-client";
 
 const createTestLayer = (handler: MockHandler) =>
   PostService.layer.pipe(Layer.provide(createMockApiClient(handler)));
@@ -60,7 +60,7 @@ describe("PostService", () => {
       ),
     );
 
-    it.effect("fails with NetworkError when the request times out", () =>
+    it.effect("fails with RequestTimeoutError when the request times out", () =>
       Effect.gen(function* () {
         const service = yield* PostService;
 
@@ -71,7 +71,7 @@ describe("PostService", () => {
 
         yield* TestClock.adjust("15 seconds");
 
-        expect(yield* Fiber.join(fiber)).toBeInstanceOf(NetworkError);
+        expect(yield* Fiber.join(fiber)).toBeInstanceOf(RequestTimeoutError);
       }).pipe(
         Effect.provide(
           createTestLayer(() =>

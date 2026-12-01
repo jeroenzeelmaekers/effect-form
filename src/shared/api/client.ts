@@ -18,15 +18,15 @@ import { DebugService } from "@/domains/debug/service";
 import { AppConfig } from "@/infrastructure/config";
 
 import {
+  type ApiError,
   catchHttpClientError,
   getCurrentTraceId,
-  NetworkError,
-  NotFoundError,
+  RequestTimeoutError,
   ValidationError,
 } from "./errors";
 import { withSimulation } from "./simulation";
 
-export type ApiError = NetworkError | NotFoundError | ValidationError;
+export type { ApiError } from "./errors";
 
 export interface JsonRequestOptions {
   readonly timeout: Duration.Input;
@@ -48,7 +48,16 @@ const idempotentMethods: ReadonlySet<string> = new Set([
   "DELETE",
 ]);
 
-const retrySchedule = Schedule.exponential("100 millis").pipe(
+export const RequestTimeout = {
+  read: "10 seconds",
+  write: "15 seconds",
+} as const satisfies Record<string, Duration.Input>;
+
+const MAX_RETRIES = 3;
+
+const RETRY_BASE_DELAY = "100 millis";
+
+const retrySchedule = Schedule.exponential(RETRY_BASE_DELAY).pipe(
   Schedule.jittered,
 );
 
@@ -75,7 +84,10 @@ export class ApiClient extends Context.Service<ApiClient, ApiClientService>()(
       );
 
       const retryingClient = baseClient.pipe(
-        HttpClient.retryTransient({ times: 3, schedule: retrySchedule }),
+        HttpClient.retryTransient({
+          times: MAX_RETRIES,
+          schedule: retrySchedule,
+        }),
       );
 
       const transportFor = (request: HttpClientRequest.HttpClientRequest) => {
@@ -109,7 +121,7 @@ export class ApiClient extends Context.Service<ApiClient, ApiClientService>()(
               SchemaError: (cause) =>
                 Effect.fail(new ValidationError({ traceId, cause })),
               TimeoutError: (cause) =>
-                Effect.fail(new NetworkError({ traceId, cause })),
+                Effect.fail(new RequestTimeoutError({ traceId, cause })),
             }),
           );
       });

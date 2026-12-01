@@ -8,10 +8,10 @@ import {
   createMockResponse,
   type MockHandler,
   transportError,
-} from "@/test/mock-client";
+} from "@/shared/api/mock-client";
 
 import { ApiClient } from "./client";
-import { NetworkError, NotFoundError } from "./errors";
+import { NetworkError, NotFoundError, UnexpectedStatusError } from "./errors";
 
 const Item = Schema.Struct({ id: Schema.Number });
 
@@ -58,16 +58,19 @@ describe("ApiClient", () => {
     }),
   );
 
-  it.effect("retries a GET on a 503, then fails with NetworkError", () =>
-    Effect.gen(function* () {
-      const { attempts, error } = yield* failingCall(
-        HttpClientRequest.get("/items"),
-        () => Effect.succeed(createMockResponse(503, {})),
-      );
+  it.effect(
+    "retries a GET on a 503, then fails with UnexpectedStatusError",
+    () =>
+      Effect.gen(function* () {
+        const { attempts, error } = yield* failingCall(
+          HttpClientRequest.get("/items"),
+          () => Effect.succeed(createMockResponse(503, {})),
+        );
 
-      expect(error).toBeInstanceOf(NetworkError);
-      expect(attempts).toBe(4);
-    }),
+        expect(error).toBeInstanceOf(UnexpectedStatusError);
+        expect(error).toHaveProperty("status", 503);
+        expect(attempts).toBe(4);
+      }),
   );
 
   it.effect("retries a GET on a transport error", () =>
@@ -90,7 +93,7 @@ describe("ApiClient", () => {
         () => Effect.succeed(createMockResponse(503, {})),
       );
 
-      expect(error).toBeInstanceOf(NetworkError);
+      expect(error).toBeInstanceOf(UnexpectedStatusError);
       expect(attempts).toBe(1);
     }),
   );

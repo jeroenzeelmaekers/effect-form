@@ -12,9 +12,9 @@ import {
   serializeTokens,
   tokenize,
 } from "@/domains/user/filter";
-import { Badge } from "@/shared/components/ui/badge";
-import { Icon } from "@/shared/components/ui/icon";
-import { booleanAttribute } from "@/shared/lib/utils";
+import { booleanAttribute, popupSideOffset } from "@/shared/lib/utils";
+import { Badge } from "@/shared/ui/badge";
+import { Icon } from "@/shared/ui/icon";
 
 interface Suggestion {
   readonly label: string;
@@ -33,6 +33,10 @@ const HINT_ID = "user-filter-hint";
 
 const INPUT_ID = "user-filter-input";
 
+const CONSECUTIVE_MATCH_WEIGHT = 2;
+
+const MIN_EDIT_WIDTH_CH = 3;
+
 function fuzzyScore(candidate: string, query: string): number {
   if (!query) return 0;
   const c = candidate.toLowerCase();
@@ -46,7 +50,7 @@ function fuzzyScore(candidate: string, query: string): number {
   while (ci < c.length && qi < q.length) {
     if (c[ci] === q[qi]) {
       consecutive++;
-      score += consecutive * 2;
+      score += consecutive * CONSECUTIVE_MATCH_WEIGHT;
       qi++;
     } else {
       consecutive = 0;
@@ -604,7 +608,7 @@ const userFilterView = UserFilterDef.view((h, model) => {
             "aria-label": `Edit filter: ${segmentLabel(segment)}`,
           })
           .class("min-w-0 bg-transparent outline-none")
-          .style({ width: `${Math.max(value.length, 3)}ch` })
+          .style({ width: `${Math.max(value.length, MIN_EDIT_WIDTH_CH)}ch` })
           .value(value)
           .on("input", ({ value }) => UserFilterMessage.UpdatedEdit({ value }))
           .on(
@@ -667,7 +671,7 @@ const userFilterView = UserFilterDef.view((h, model) => {
   const barId = h.id("bar");
 
   const trackArgs = Positioning.trackArgs(
-    { sideOffset: 4 },
+    { sideOffset: popupSideOffset },
     {
       side: "bottom",
       collisionAvoidance: Positioning.dropdownCollisionAvoidance,

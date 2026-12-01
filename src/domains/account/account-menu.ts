@@ -8,8 +8,10 @@ import { Bug, Check, ChevronRight, Moon, Sun } from "lucide";
 
 import { GetDebugSettings } from "@/domains/debug/get-debug-settings";
 import { DebugService } from "@/domains/debug/service";
-import { buttonClass } from "@/shared/components/ui/button";
-import { Icon } from "@/shared/components/ui/icon";
+import { Theme } from "@/domains/theme/theme";
+import { popupSideOffset } from "@/shared/lib/utils";
+import { buttonClass } from "@/shared/ui/button";
+import { Icon } from "@/shared/ui/icon";
 import {
   menuCheckableItemClass,
   menuIndicatorClass,
@@ -19,8 +21,7 @@ import {
   menuPositionerClass,
   menuSeparatorClass,
   menuSubTriggerClass,
-} from "@/shared/components/ui/menu";
-import { Theme } from "@/shared/theme/theme";
+} from "@/shared/ui/menu";
 
 const DebugFlag = Schema.Literals(["simulation", "otel", "flags"]);
 
@@ -162,7 +163,7 @@ export const AccountMenuNoDeps = Html.component({
         ],
         side: "bottom",
         align: "end",
-        sideOffset: 4,
+        sideOffset: popupSideOffset,
       },
       onEmit: {
         ...ignored,

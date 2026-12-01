@@ -2,15 +2,15 @@ import { Command, Component, UiSchema } from "@effect/ui";
 import { Html } from "@effect/ui/html";
 import { Effect, Layer, Schema } from "effect";
 
-import { Analytics, Consent } from "@/infrastructure/analytics";
-import { Button } from "@/shared/components/ui/button";
+import { Analytics, Consent } from "@/domains/analytics/analytics";
+import { Button } from "@/shared/ui/button";
 import {
   Card,
   CardContent,
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@/shared/components/ui/card";
+} from "@/shared/ui/card";
 
 export const CookieBannerMessage = UiSchema.TaggedEnum({
   CompletedReadConsent: { consent: Consent },

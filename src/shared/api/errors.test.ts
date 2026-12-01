@@ -11,7 +11,7 @@ import {
   getResponseError,
   NetworkError,
   NotFoundError,
-  ProblemType,
+  Problem,
   ValidationError,
 } from "./errors";
 
@@ -77,7 +77,16 @@ describe("getResponseError", () => {
   it.effect.each([
     ["should return NotFoundError for 404 status", 404, "NotFoundError"],
     ["should return ValidationError for 422 status", 422, "ValidationError"],
-    ["should return NetworkError for other statuses", 500, "NetworkError"],
+    [
+      "should return UnexpectedStatusError for other statuses",
+      500,
+      "UnexpectedStatusError",
+    ],
+    [
+      "should return ValidationError for an unreadable OK body",
+      200,
+      "ValidationError",
+    ],
   ] as const)("%s", ([, status, expectedTag]) =>
     Effect.gen(function* () {
       const error = createMockResponseError(
@@ -105,7 +114,7 @@ describe("getResponseError", () => {
 
       const result = yield* Effect.flip(getResponseError(error, "trace-1"));
 
-      expect(result).toHaveProperty("type", ProblemType.notFound);
+      expect(result).toHaveProperty("type", Problem.notFound.type);
       expect(result).toMatchObject({
         problemDetail: {
           type: "about:blank",
@@ -125,7 +134,7 @@ describe("getResponseError", () => {
           createMockResponseError(
             404,
             JSON.stringify({
-              type: ProblemType.notFound,
+              type: Problem.notFound.type,
               status: 404,
               title: "Resource Not Found",
               detail: "The user was not found",
@@ -141,7 +150,7 @@ describe("getResponseError", () => {
           createMockResponseError(
             422,
             JSON.stringify({
-              type: ProblemType.validation,
+              type: Problem.validation.type,
               status: 422,
               title: "Validation Failed",
               detail: "The name is required",
@@ -154,7 +163,7 @@ describe("getResponseError", () => {
 
       expect(notFound).toBeInstanceOf(NotFoundError);
       expect(notFound).toMatchObject({
-        type: ProblemType.notFound,
+        type: Problem.notFound.type,
         status: 404,
         detail: "The user was not found",
         instance: "/users/1",
@@ -162,7 +171,7 @@ describe("getResponseError", () => {
       });
       expect(validation).toBeInstanceOf(ValidationError);
       expect(validation).toMatchObject({
-        type: ProblemType.validation,
+        type: Problem.validation.type,
         status: 422,
         detail: "The name is required",
         instance: "/users",

@@ -7,14 +7,11 @@ import { LoaderCircle, Search, X } from "lucide";
 
 import { CommandService } from "@/domains/search/command-service";
 import { AppRoute } from "@/routes";
-import { Button } from "@/shared/components/ui/button";
-import { Icon } from "@/shared/components/ui/icon";
-import {
-  InputGroup,
-  InputGroupAddon,
-} from "@/shared/components/ui/input-group";
-import { Kbd } from "@/shared/components/ui/kbd";
 import { overlayMotion } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
+import { Icon } from "@/shared/ui/icon";
+import { InputGroup, InputGroupAddon } from "@/shared/ui/input-group";
+import { Kbd } from "@/shared/ui/kbd";
 
 const AppNavigation = Router.navigable(AppRoute);
 
@@ -53,6 +50,14 @@ export class ProcessPrompt extends Command.Service<ProcessPrompt>()(
 
       return ({ prompt }) =>
         commands.processPrompt(prompt).pipe(
+          Effect.tapError((error) =>
+            Effect.logWarning("Processing the prompt failed").pipe(
+              Effect.annotateLogs({ error: error.message }),
+            ),
+          ),
+          Effect.tapDefect((defect) =>
+            Effect.logError("Processing the prompt crashed", defect),
+          ),
           Effect.matchCause({
             onSuccess: (filter) =>
               CommandCenterMessage.SucceededProcessPrompt({

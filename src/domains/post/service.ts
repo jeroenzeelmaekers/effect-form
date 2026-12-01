@@ -2,7 +2,7 @@ import { Context, Effect, Layer, Schema } from "effect";
 import { HttpClientRequest } from "effect/http";
 
 import { Post } from "@/domains/post/model";
-import { type ApiError, ApiClient } from "@/shared/api/client";
+import { type ApiError, ApiClient, RequestTimeout } from "@/shared/api/client";
 
 interface PostServiceInterface {
   readonly getPosts: Effect.Effect<ReadonlyArray<Post>, ApiError>;
@@ -19,7 +19,7 @@ export class PostService extends Context.Service<
 
       const getPosts = client
         .json(HttpClientRequest.get("/posts"), Schema.Array(Post), {
-          timeout: "10 seconds",
+          timeout: RequestTimeout.read,
         })
         .pipe(Effect.withSpan("PostService.getPosts"));
 

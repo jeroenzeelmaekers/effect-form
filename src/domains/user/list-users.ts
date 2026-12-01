@@ -3,10 +3,11 @@ import { Effect, Layer, Schema } from "effect";
 
 import { User } from "@/domains/user/model";
 import { UserService } from "@/domains/user/service";
-import { ApiLive } from "@/shared/api/client";
 import {
   NetworkError,
   NotFoundError,
+  RequestTimeoutError,
+  UnexpectedStatusError,
   ValidationError,
 } from "@/shared/api/errors";
 
@@ -14,6 +15,8 @@ export const UsersTag = Query.Tag("users");
 
 export const ListUsersError = Schema.Union([
   NetworkError,
+  RequestTimeoutError,
+  UnexpectedStatusError,
   NotFoundError,
   ValidationError,
 ]);
@@ -35,8 +38,7 @@ export class ListUsers extends Query.Service<ListUsers>()("users/ListUsers", {
   );
 
   static readonly layerLive = this.layer.pipe(
-    Layer.provide(UserService.layer),
-    Layer.provide(ApiLive),
+    Layer.provide(UserService.layerLive),
     Layer.orDie,
   );
 }

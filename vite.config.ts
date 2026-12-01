@@ -56,6 +56,10 @@ export default defineConfig(({ mode }) => {
           name: "anti-slop-effect",
           specifier: "./tools/oxlint/anti-slop/effect/index.ts",
         },
+        {
+          name: "shadcn",
+          specifier: "@shadcn/lint",
+        },
       ],
     },
     plugins: lazyPlugins(() => [

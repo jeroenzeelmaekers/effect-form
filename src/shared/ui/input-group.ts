@@ -2,8 +2,8 @@ import type { Html } from "@effect/ui/html";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
-import { Button, type ButtonOptions } from "@/shared/components/ui/button";
-import { Input } from "@/shared/components/ui/input";
+import { Button, type ButtonOptions } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
 
 type ClassOption = { readonly class?: string | undefined };
 

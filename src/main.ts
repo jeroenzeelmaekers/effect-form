@@ -5,7 +5,7 @@ import { BrowserRouter, HtmlHydrate } from "@effect/ui/html";
 import { Effect, Layer } from "effect";
 
 import { App } from "@/app";
-import { getDebugSettingsSync } from "@/domains/debug/service";
+import { DebugService } from "@/domains/debug/service";
 import { TelemetryLive } from "@/infrastructure/telemetry";
 import { AppRoute } from "@/routes";
 
@@ -14,11 +14,19 @@ const RouterLive = BrowserRouter.layer({
   base: import.meta.env.BASE_URL,
 });
 
-const PlatformLive = (() => {
-  if (!getDebugSettingsSync().otelEnabled) return RouterLive;
+const TelemetryWhenEnabled = Layer.unwrap(
+  Effect.gen(function* () {
+    const debug = yield* DebugService;
 
-  return Layer.merge(RouterLive, Layer.orDie(TelemetryLive));
-})();
+    const { otelEnabled } = yield* debug.get;
+
+    if (!otelEnabled) return Layer.empty;
+
+    return Layer.orDie(TelemetryLive);
+  }),
+).pipe(Layer.provide(DebugService.layer));
+
+const PlatformLive = Layer.merge(RouterLive, TelemetryWhenEnabled);
 
 const hydrate = Effect.gen(function* () {
   // SAFETY: the script tag is written by `HtmlServer.document` from the

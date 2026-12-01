@@ -13,11 +13,11 @@ import { AsyncResult } from "effect/reactivity";
 import { Check, ChevronDown } from "lucide";
 
 import { languages, languageValues } from "@/domains/language/model";
+import { ListUsers, UsersTag } from "@/domains/user/list-users";
 import { type User, UserForm, UserId } from "@/domains/user/model";
-import { ListUsers, UsersTag } from "@/domains/user/queries/list-users";
 import { UserService } from "@/domains/user/service";
-import { ApiLive } from "@/shared/api/client";
-import { Button } from "@/shared/components/ui/button";
+import { popupSideOffset, trueAttribute } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
 import {
   Card,
   CardContent,
@@ -25,7 +25,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from "@/shared/components/ui/card";
+} from "@/shared/ui/card";
 import {
   Field,
   FieldDescription,
@@ -33,14 +33,14 @@ import {
   FieldLabel,
   fieldLabelClass,
   FieldRequiredMark,
-} from "@/shared/components/ui/field";
-import { Icon } from "@/shared/components/ui/icon";
-import { Input } from "@/shared/components/ui/input";
+} from "@/shared/ui/field";
+import { Icon } from "@/shared/ui/icon";
+import { Input } from "@/shared/ui/input";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
-} from "@/shared/components/ui/input-group";
+} from "@/shared/ui/input-group";
 import {
   popoverResetClass,
   selectItemClass,
@@ -48,8 +48,7 @@ import {
   selectPopupClass,
   selectTriggerClass,
   selectValueClass,
-} from "@/shared/components/ui/select";
-import { trueAttribute } from "@/shared/lib/utils";
+} from "@/shared/ui/select";
 
 const Rule = Validation.Rule;
 
@@ -113,6 +112,8 @@ const fieldRefs = {
 
 const TextFieldName = Schema.Literals(["name", "username", "email"]);
 
+const STATUS_RESET_DELAY = "3 seconds";
+
 const SubmitStatus = Schema.Literals(["idle", "pending", "success", "error"]);
 
 type SubmitStatus = typeof SubmitStatus.Type;
@@ -155,6 +156,14 @@ export class CreateUser extends Command.Service<CreateUser>()(
 
       return (formValues) =>
         users.createUser(formValues).pipe(
+          Effect.tapError((error) =>
+            Effect.logWarning("Creating the user failed").pipe(
+              Effect.annotateLogs({
+                error: error._tag,
+                traceId: error.traceId ?? "unknown",
+              }),
+            ),
+          ),
           Effect.match({
             onSuccess: () => UserFormMessage.SucceededCreateUser(),
             onFailure: () => UserFormMessage.FailedCreateUser(),
@@ -424,7 +433,7 @@ const userFormView = UserFormDef.view((h, model) => {
                     id: fieldIds.language,
                     placeholder: "Select",
                     required: true,
-                    sideOffset: 4,
+                    sideOffset: popupSideOffset,
                   },
                   onEmit: {
                     RequestedOpen: () =>
@@ -558,7 +567,7 @@ export const CreateUserFormNoDeps = UserFormDef.make({
       Subscription.make("status", model.status, () =>
         Stream.fromEffect(
           Effect.as(
-            Effect.sleep("3 seconds"),
+            Effect.sleep(STATUS_RESET_DELAY),
             UserFormMessage.CompletedWaitBeforeIdle(),
           ),
         ),
@@ -572,10 +581,6 @@ export const CreateUserFormNoDeps = UserFormDef.make({
 export const CreateUserForm = CreateUserFormNoDeps.pipe(
   Component.provide([
     ListUsers.layerLive,
-    CreateUser.layer.pipe(
-      Layer.provide(UserService.layer),
-      Layer.provide(ApiLive),
-      Layer.orDie,
-    ),
+    CreateUser.layer.pipe(Layer.provide(UserService.layerLive), Layer.orDie),
   ]),
 );

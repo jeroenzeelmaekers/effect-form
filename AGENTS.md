@@ -19,13 +19,14 @@
 - Pages are server rendered: `src/entry.server.ts` is the server entry for the `HtmlServerVite` plugin in `vite.config.ts`. `vp dev` renders every request with it; `vp build` prerenders the paths in its `prerender` list to static HTML (`index.html`, `about.html`, `404.html`) that nginx serves. There is no Node server in production. Add a new route's path to `prerender`.
 - Dev tools: `vp dev` mounts the Effect UI inspector overlay (bottom right: message log, instance tree, time travel) and starts a read-only MCP server at `http://127.0.0.1:4774/mcp`, registered for agents in `.mcp.json` as `effect-ui`. It only exists while the dev server runs. Use its tools (`list_sessions`, `list_instances`, `get_state`, `get_chain`) to inspect the running app instead of guessing at state.
 - Code that runs during a render must work without `window`: `init` and `view` are pure, and the server runs no Command and no Subscription, so browser-only reads (localStorage, media queries) belong in those. A component whose data only exists in the browser provides its Layers with `Component.provide(C, layer, { server: false })` and its parent passes a `fallback` (see `UserList`, `AccountMenu`).
+- Code is grouped by domain. `src/domains/<domain>` holds everything for one feature in a single flat folder: Schemas and models, services, queries, components and their tests (`user`, `post`, `language`, `search`, `account`, `analytics`, `debug`, `theme`). `src/shared` holds code with no domain: `api` (HTTP client, errors, mock client), `ui` (view helpers) and `lib`. `src/infrastructure` holds app-wide platform Layers (config, telemetry, the Anthropic language model). A domain may import from `shared`, `infrastructure` and other domains; `shared` imports from no domain except `debug`.
 - Routes are the `AppRoute` union in `src/routes.ts`; one component per route lives in `src/pages`, in folders that mirror the URL. Build links with `AppRoute.<Tag>.href()`.
 - A component is Schemas for props, Model, messages and events plus pure `init`, `update` and `view` functions (`Html.component({...}).make({...})`). Side effects are Commands (`Command.Service`) and Subscriptions; data is loaded with queries (`Query.Service`) declared in the component's `queries`.
 - Each component provides the domain Layers it needs with `Component.provide`. The plain name (`UserList`) has them provided; `UserListNoDeps` is exported for tests.
 - URL state is owned by the route: the user filter lives in the `filter` search param of `Home` and is written with `Router.patchSearch`.
 - API access goes through `src/shared/api/client.ts` (`ApiLive`) and prepends `VITE_API_BASE_URL`.
 - Debug flags are persisted in localStorage keys `debug:simulation:v1`, `debug:otel:v1` and `debug:flags:v1`; changing them reloads the page so the Layers are rebuilt.
-- Analytics and feature flags go through the `Analytics` service (`src/infrastructure/analytics.ts`, PostHog). The create-user form is gated by the `allow-user-creation` flag. In `vp dev`, Debug → Force Feature Flags (`debug:flags:v1`) turns every flag on; production builds ignore it.
+- Analytics and feature flags go through the `Analytics` service (`src/domains/analytics/analytics.ts`, PostHog). The create-user form is gated by the `allow-user-creation` flag. In `vp dev`, Debug → Force Feature Flags (`debug:flags:v1`) turns every flag on; production builds ignore it.
 - The command center uses Anthropic through the Vite `/anthropic` proxy and requires `ANTHROPIC_API_KEY` (no `VITE_` prefix, so it never reaches the client bundle) for successful AI calls.
 
 ## Env And Proxies
@@ -41,15 +42,15 @@
 - Component tests use Effect UI's test tools with `it.effect`: a `Story` (`@effect/ui/testing`) drives `update` and checks the Model and issued Commands; an `HtmlScene` (`@effect/ui/html/testing`) drives the view with clicks and typing and checks what it shows.
 - Test the `NoDeps` component. Write query results with `loaded(name, value)` / `loadFailed(name, error)`, settle Commands with `resolve`, and acknowledge events with `emitted`; a test fails if any of them is left unsettled.
 - A Scene of a parent does not render a child component's own view; test the child on its own.
-- Test API services with `src/test/mock-client.ts` instead of real network calls.
+- Test API services with `src/shared/api/mock-client.ts` instead of real network calls.
 
 ## Style
 
 - Imports, Tailwind classes inside `cn`/`cva`/`cx` calls, and `package.json` scripts are sorted by `oxfmt` config.
 - `oxfmt` ignores `index.html`, `observability`, and the anti-slop Oxlint plugins.
 - Lint is strict and must pass with no warnings: no ternaries (use early returns or small named helpers), no manual `_tag` comparisons (use `Predicate.isTagged` or `Match`), and blank lines between statements where `anti-slop/require-readable-spacing` asks for them. `vp lint --fix` fixes the spacing.
-- Shared UI lives in `src/shared/components/ui` as view functions that take `h` and return an element builder (`Button(h, { variant }).on("click", message).children("Save")`), styled with `cva`/`cn` and Tailwind v4 tokens from `src/index.css`.
-- Popups (select, menu, dialog, tooltip) use the headless `@effect/ui-kit` components directly; their shared classes are exported from `src/shared/components/ui/{select,menu,tooltip}.ts`. Style popup state with `data-open`, `data-highlighted`, `data-starting-style`, and `data-ending-style`.
+- Shared UI lives in `src/shared/ui` as view functions that take `h` and return an element builder (`Button(h, { variant }).on("click", message).children("Save")`), styled with `cva`/`cn` and Tailwind v4 tokens from `src/index.css`.
+- Popups (select, menu, dialog, tooltip) use the headless `@effect/ui-kit` components directly; their shared classes are exported from `src/shared/ui/{select,menu,tooltip}.ts`. Style popup state with `data-open`, `data-highlighted`, `data-starting-style`, and `data-ending-style`.
 - Name messages as facts in the past tense (`ClickedSort`, `SucceededCreateUser`), never as instructions.
 - Icons come from the framework-free `lucide` package through `Icon(h, IconNode)`.
 

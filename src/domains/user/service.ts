@@ -2,7 +2,15 @@ import { Context, Effect, Layer, Schema } from "effect";
 import { HttpClientRequest } from "effect/http";
 
 import { User, UserForm } from "@/domains/user/model";
-import { type ApiError, ApiClient } from "@/shared/api/client";
+import {
+  type ApiError,
+  ApiClient,
+  ApiLive,
+  RequestTimeout,
+} from "@/shared/api/client";
+import { ValidationError } from "@/shared/api/errors";
+
+const USERS_PATH = "/users";
 
 interface UserServiceInterface {
   readonly getUsers: Effect.Effect<ReadonlyArray<User>, ApiError>;
@@ -19,8 +27,8 @@ export class UserService extends Context.Service<
       const client = yield* ApiClient;
 
       const getUsers = client
-        .json(HttpClientRequest.get("/users"), Schema.Array(User), {
-          timeout: "10 seconds",
+        .json(HttpClientRequest.get(USERS_PATH), Schema.Array(User), {
+          timeout: RequestTimeout.read,
         })
         .pipe(
           Effect.tap((users) =>
@@ -34,12 +42,13 @@ export class UserService extends Context.Service<
       const createUser = Effect.fn("UserService.createUser")(function* (
         formValues: UserForm,
       ) {
-        const request = HttpClientRequest.post("/users").pipe(
-          HttpClientRequest.bodyJsonUnsafe(formValues),
+        const request = yield* HttpClientRequest.post(USERS_PATH).pipe(
+          HttpClientRequest.schemaBodyJson(UserForm)(formValues),
+          Effect.mapError((cause) => new ValidationError({ cause })),
         );
 
         const user = yield* client.json(request, User, {
-          timeout: "15 seconds",
+          timeout: RequestTimeout.write,
         });
 
         yield* Effect.logInfo("Created user").pipe(
@@ -52,4 +61,6 @@ export class UserService extends Context.Service<
       return UserService.of({ getUsers, createUser });
     }),
   );
+
+  static readonly layerLive = this.layer.pipe(Layer.provide(ApiLive));
 }

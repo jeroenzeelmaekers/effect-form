@@ -2,8 +2,8 @@ import { Story } from "@effect/ui/testing";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 
+import { ApplyThemeColor, StoreTheme } from "@/domains/theme/theme";
 import { AppRoute } from "@/routes";
-import { ApplyThemeColor, StoreTheme } from "@/shared/theme/theme";
 
 import { AppMessage, AppNoDeps } from "./app";
 

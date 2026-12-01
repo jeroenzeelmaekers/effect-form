@@ -3,16 +3,14 @@ import { Html, HtmlHead } from "@effect/ui/html";
 import { Layer, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 
-import { FeatureFlag } from "@/domains/analytics/feature-flag";
-import { UserFilter } from "@/domains/user/components/user-filter";
-import { UserList, UserListLoading } from "@/domains/user/components/user-list";
-import { Analytics } from "@/infrastructure/analytics";
+import { Analytics } from "@/domains/analytics/analytics";
+import { FeatureFlag, FeatureFlagKey } from "@/domains/analytics/feature-flag";
+import { UserFilter } from "@/domains/user/user-filter";
+import { UserList, UserListLoading } from "@/domains/user/user-list";
 import { AppRoute } from "@/routes";
 
 const CreateUserForm = Component.lazy("CreateUserForm", () =>
-  import("@/domains/user/components/user-form").then(
-    (module) => module.CreateUserForm,
-  ),
+  import("@/domains/user/user-form").then((module) => module.CreateUserForm),
 );
 
 const HomeRoute = AppRoute.subset(["Home"]);
@@ -29,7 +27,7 @@ export const HomePageNoDeps = Html.component({
   queries: {
     userCreation: {
       query: FeatureFlag,
-      args: () => ({ flag: "allow-user-creation" }),
+      args: () => ({ flag: FeatureFlagKey.allowUserCreation }),
     },
   },
 }).make({

@@ -1,7 +1,11 @@
 import { Query } from "@effect/ui";
 import { Effect, Schema } from "effect";
 
-import { Analytics } from "@/infrastructure/analytics";
+import { Analytics } from "@/domains/analytics/analytics";
+
+export const FeatureFlagKey = {
+  allowUserCreation: "allow-user-creation",
+} as const;
 
 export class FeatureFlag extends Query.StreamService<FeatureFlag>()(
   "analytics/FeatureFlag",

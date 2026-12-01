@@ -6,17 +6,19 @@ export const UserId = Schema.Finite.pipe(Schema.brand("UserId"));
 
 export type UserId = typeof UserId.Type;
 
+const MAX_NAME_LENGTH = 50;
+
 const Name = Schema.String.check(
   Schema.isMinLength(1, { message: "Name is required" }),
-  Schema.isMaxLength(50, {
-    message: "Name can max be 50 characters",
+  Schema.isMaxLength(MAX_NAME_LENGTH, {
+    message: `Name can max be ${MAX_NAME_LENGTH} characters`,
   }),
 );
 
 const Username = Schema.String.check(
   Schema.isMinLength(1, { message: "Username is required" }),
-  Schema.isMaxLength(50, {
-    message: "Username can max be 50 characters",
+  Schema.isMaxLength(MAX_NAME_LENGTH, {
+    message: `Username can max be ${MAX_NAME_LENGTH} characters`,
   }),
 );
 /* oxlint-disable */

@@ -4,15 +4,15 @@ import { TestClock } from "effect/testing";
 
 import { UserService } from "@/domains/user/service";
 import {
-  NetworkError,
   NotFoundError,
+  RequestTimeoutError,
   ValidationError,
 } from "@/shared/api/errors";
 import {
   createMockApiClient,
   createMockResponse,
   type MockHandler,
-} from "@/test/mock-client";
+} from "@/shared/api/mock-client";
 
 const createTestLayer = (handler: MockHandler) =>
   UserService.layer.pipe(Layer.provide(createMockApiClient(handler)));
@@ -117,7 +117,7 @@ describe("UserService", () => {
       ),
     );
 
-    it.effect("fails with NetworkError when the request times out", () =>
+    it.effect("fails with RequestTimeoutError when the request times out", () =>
       Effect.gen(function* () {
         const service = yield* UserService;
 
@@ -128,7 +128,7 @@ describe("UserService", () => {
 
         yield* TestClock.adjust("15 seconds");
 
-        expect(yield* Fiber.join(fiber)).toBeInstanceOf(NetworkError);
+        expect(yield* Fiber.join(fiber)).toBeInstanceOf(RequestTimeoutError);
       }).pipe(
         Effect.provide(
           createTestLayer(() =>
@@ -142,6 +142,31 @@ describe("UserService", () => {
   });
 
   describe("Create user", () => {
+    it.effect("rejects invalid form values without sending a request", () =>
+      Effect.gen(function* () {
+        const sent = yield* Ref.make(0);
+
+        const error = yield* Effect.gen(function* () {
+          const service = yield* UserService;
+
+          return yield* Effect.flip(
+            service.createUser({ ...validFormData, name: "" }),
+          );
+        }).pipe(
+          Effect.provide(
+            createTestLayer(() =>
+              Ref.update(sent, (count) => count + 1).pipe(
+                Effect.as(createMockResponse(201, {})),
+              ),
+            ),
+          ),
+        );
+
+        expect(error).toBeInstanceOf(ValidationError);
+        expect(yield* Ref.get(sent)).toBe(0);
+      }),
+    );
+
     it.effect("returns the created user", () =>
       Effect.gen(function* () {
         const service = yield* UserService;
@@ -176,7 +201,7 @@ describe("UserService", () => {
       ),
     );
 
-    it.effect("fails with NetworkError when the request times out", () =>
+    it.effect("fails with RequestTimeoutError when the request times out", () =>
       Effect.gen(function* () {
         const service = yield* UserService;
 
@@ -186,7 +211,7 @@ describe("UserService", () => {
 
         yield* TestClock.adjust("20 seconds");
 
-        expect(yield* Fiber.join(fiber)).toBeInstanceOf(NetworkError);
+        expect(yield* Fiber.join(fiber)).toBeInstanceOf(RequestTimeoutError);
       }).pipe(
         Effect.provide(
           createTestLayer(() =>

@@ -9,25 +9,23 @@ import {
 import { Html, HtmlHead } from "@effect/ui/html";
 import { Predicate, Schema, Stream } from "effect";
 
-import { CommandCenter } from "@/domains/search/components/command-center";
-import { Analytics } from "@/infrastructure/analytics";
-import { AboutPage } from "@/pages/about/about-page";
-import { HomePage } from "@/pages/home-page";
-import { AppRoute } from "@/routes";
-import { CookieBanner } from "@/shared/components/cookie-banner";
-import { Skeleton } from "@/shared/components/ui/skeleton";
+import { Analytics } from "@/domains/analytics/analytics";
+import { CookieBanner } from "@/domains/analytics/cookie-banner";
+import { CommandCenter } from "@/domains/search/command-center";
 import {
   ApplyThemeColor,
   StoreTheme,
   storedThemeChanges,
   Theme,
   themeClass,
-} from "@/shared/theme/theme";
+} from "@/domains/theme/theme";
+import { AboutPage } from "@/pages/about/about-page";
+import { HomePage } from "@/pages/home/home-page";
+import { AppRoute } from "@/routes";
+import { Skeleton } from "@/shared/ui/skeleton";
 
 const AccountMenu = Component.lazy("AccountMenu", () =>
-  import("@/domains/account/components/account-menu").then(
-    (module) => module.AccountMenu,
-  ),
+  import("@/domains/account/account-menu").then((module) => module.AccountMenu),
 );
 
 export const AppMessage = UiSchema.TaggedEnum({

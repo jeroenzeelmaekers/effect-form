@@ -1,12 +1,5 @@
-import { Context, Effect, Layer, Option, Ref, Schema } from "effect";
+import { Array, Context, Effect, Layer, Option, Schema } from "effect";
 import { type AiError, LanguageModel, Tool, Toolkit } from "effect/ai";
-
-class RequestedFilter extends Context.Service<
-  RequestedFilter,
-  Ref.Ref<Option.Option<string>>
->()("effect-form/domains/search/RequestedFilter") {
-  static readonly layer = Layer.effect(this, Ref.make(Option.none<string>()));
-}
 
 const ShowUsersTool = Tool.make("show_users", {
   description:
@@ -26,18 +19,8 @@ const ShowUsersTool = Tool.make("show_users", {
 
 const CommandToolkit = Toolkit.make(ShowUsersTool);
 
-const CommandToolkitLayer = CommandToolkit.toLayer(
-  Effect.gen(function* () {
-    const requested = yield* RequestedFilter;
-
-    return CommandToolkit.of({
-      show_users: Effect.fn("CommandToolkit.show_users")(function* (params: {
-        readonly filterQuery: string;
-      }) {
-        yield* Ref.set(requested, Option.some(params.filterQuery));
-      }),
-    });
-  }),
+const decodeShowUsers = Schema.decodeUnknownOption(
+  ShowUsersTool.parametersSchema,
 );
 
 const SYSTEM_PROMPT = `You are a navigation assistant for a user management application.
@@ -55,6 +38,10 @@ If the user asks for something unrelated to users or navigation, still call show
 
 Always call the show_users tool — do not respond with plain text.`;
 
+const loadLanguageModel = Effect.promise(
+  () => import("@/infrastructure/language-model"),
+).pipe(Effect.map(({ LanguageModelLive }) => LanguageModelLive));
+
 interface CommandServiceInterface {
   readonly processPrompt: (
     prompt: string,
@@ -68,49 +55,38 @@ export class CommandService extends Context.Service<
   static readonly layer = Layer.effect(
     this,
     Effect.gen(function* () {
-      const toolkit = yield* CommandToolkit;
-      const requested = yield* RequestedFilter;
+      const scope = yield* Effect.scope;
 
-      const keepToolAnswer = Effect.fn("CommandService.keepToolAnswer")(
-        function* (error: AiError.AiError) {
-          const filter = yield* Ref.get(requested);
-
-          if (Option.isNone(filter)) return yield* error;
-
-          yield* Effect.logWarning(
-            "Ignored a failure after the tool call",
-          ).pipe(Effect.annotateLogs({ error: error.message }));
-        },
+      const languageModel = yield* Effect.cached(
+        Effect.flatMap(loadLanguageModel, (layer) =>
+          Layer.buildWithScope(layer, scope).pipe(
+            Effect.map(Context.get(LanguageModel.LanguageModel)),
+          ),
+        ),
       );
 
       const processPrompt = Effect.fn("CommandService.processPrompt")(
         function* (prompt: string) {
-          const { LanguageModelLive } = yield* Effect.promise(
-            () => import("@/domains/ai/language-model"),
-          );
+          const model = yield* languageModel;
 
-          yield* Ref.set(requested, Option.none());
-
-          yield* LanguageModel.generateText({
+          const response = yield* LanguageModel.generateText({
             prompt: [
               { role: "system", content: SYSTEM_PROMPT },
               { role: "user", content: prompt },
             ],
-            toolkit,
-          }).pipe(
-            Effect.asVoid,
-            Effect.provide(LanguageModelLive),
-            Effect.catchTag("AiError", (error) => keepToolAnswer(error)),
-          );
+            toolkit: CommandToolkit,
+            disableToolCallResolution: true,
+          }).pipe(Effect.provideService(LanguageModel.LanguageModel, model));
 
-          return yield* Ref.get(requested);
+          return Array.findFirst(response.toolCalls, (call) =>
+            decodeShowUsers(call.params).pipe(
+              Option.map(({ filterQuery }) => filterQuery),
+            ),
+          );
         },
       );
 
       return CommandService.of({ processPrompt });
     }),
-  ).pipe(
-    Layer.provide(CommandToolkitLayer),
-    Layer.provide(RequestedFilter.layer),
   );
 }

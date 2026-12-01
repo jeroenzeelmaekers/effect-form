@@ -5,13 +5,13 @@ import { AsyncResult } from "effect/reactivity";
 import { ArrowDown, ArrowUp } from "lucide";
 
 import { applyFilter, parseFilterQuery } from "@/domains/user/filter";
+import { ListUsers, UsersTag } from "@/domains/user/list-users";
 import type { User } from "@/domains/user/model";
-import { ListUsers, UsersTag } from "@/domains/user/queries/list-users";
-import { Button } from "@/shared/components/ui/button";
-import { ErrorBlock } from "@/shared/components/ui/error";
-import { Icon } from "@/shared/components/ui/icon";
-import { Pagination } from "@/shared/components/ui/pagination";
-import { Skeleton } from "@/shared/components/ui/skeleton";
+import { Button } from "@/shared/ui/button";
+import { ErrorBlock } from "@/shared/ui/error";
+import { Icon } from "@/shared/ui/icon";
+import { Pagination } from "@/shared/ui/pagination";
+import { Skeleton } from "@/shared/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -21,7 +21,7 @@ import {
   TableHeader,
   TableRow,
   TableRowHead,
-} from "@/shared/components/ui/table";
+} from "@/shared/ui/table";
 
 const SortColumn = Schema.Literals(["name", "username", "email"]);
 
@@ -128,8 +128,12 @@ const emptyMessage = (isFiltered: boolean) => {
   return "No users yet. Create one to get started.";
 };
 
+const SUPPORT_EMAIL = "contact@jeroenzeelmaekers.com";
+
+const SUPPORT_SUBJECT_PREFIX = "Effect form";
+
 const supportMail = (subject: string, traceId?: string) => {
-  const mail = `mailto:contact@jeroenzeelmaekers.com?subject=${encodeURIComponent(subject)}`;
+  const mail = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`${SUPPORT_SUBJECT_PREFIX}: ${subject}`)}`;
 
   if (traceId === undefined) return mail;
 
@@ -163,7 +167,7 @@ export const UserListLoading = <M>(h: Html.H<M>) =>
           ),
         ),
         TableBody(h).children(
-          Array.from({ length: 10 }, (_, row) =>
+          Array.from({ length: PAGE_SIZE }, (_, row) =>
             TableRow(h)
               .key(String(row))
               .children(
@@ -352,7 +356,7 @@ export const UserListNoDeps = UserListDef.make({
             title: "Unable to find users",
             message:
               "We where unable to fetch the users due to a technical issue on our end. Please try fetching the users again.",
-            subject: "Effect form: Users not found",
+            subject: "Users not found",
             traceId: error.traceId,
           }),
         )
@@ -361,7 +365,25 @@ export const UserListNoDeps = UserListDef.make({
             title: "Connection failed",
             message:
               "We couldn't connect to the server. Please check your internet connection and try again.",
-            subject: "Effect form: Connection failed",
+            subject: "Connection failed",
+            traceId: error.traceId,
+          }),
+        )
+        .onErrorTag("RequestTimeoutError", (error) =>
+          failure(h, {
+            title: "Request timed out",
+            message:
+              "The server took too long to respond. Please try fetching the users again.",
+            subject: "Request timed out",
+            traceId: error.traceId,
+          }),
+        )
+        .onErrorTag("UnexpectedStatusError", (error) =>
+          failure(h, {
+            title: "Server error",
+            message:
+              "The server could not load the users right now. Please try again later.",
+            subject: `Server error (${error.status})`,
             traceId: error.traceId,
           }),
         )
@@ -370,7 +392,7 @@ export const UserListNoDeps = UserListDef.make({
             title: "Invalid data received",
             message:
               "The server returned data in an unexpected format. This is likely a temporary issue. Please try again later.",
-            subject: "Effect form: Invalid data received",
+            subject: "Invalid data received",
             traceId: error.traceId,
           }),
         )
@@ -379,7 +401,7 @@ export const UserListNoDeps = UserListDef.make({
             title: "Something went wrong",
             message:
               "An unexpected error occurred while loading the users. Please try again later.",
-            subject: "Effect form: Unexpected error",
+            subject: "Unexpected error",
           }),
         )
         .onSuccess((users) => {
