@@ -5,7 +5,7 @@ import { BrowserRouter, HtmlHydrate } from "@effect/ui/html";
 import { Effect, Layer } from "effect";
 
 import { App } from "@/app";
-import { DebugService } from "@/domains/debug/service";
+import { DebugService } from "@/features/debug/services/debug-service";
 import { TelemetryLive } from "@/infrastructure/telemetry";
 import { AppRoute } from "@/routes";
 

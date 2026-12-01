@@ -14,7 +14,7 @@ import {
   HttpClientResponse,
 } from "effect/http";
 
-import { DebugService } from "@/domains/debug/service";
+import { DebugService } from "@/features/debug/services/debug-service";
 import { AppConfig } from "@/infrastructure/config";
 
 import {

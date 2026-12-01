@@ -2,10 +2,9 @@ import { Story } from "@effect/ui/testing";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { ApplyThemeColor, StoreTheme } from "@/domains/theme/theme";
 import { AppRoute } from "@/routes";
 
-import { AppMessage, AppNoDeps } from "./app";
+import { AppMessage, AppNoDeps, ApplyThemeColor, StoreTheme } from "./app";
 
 const props = { route: AppRoute.Home({ search: {} }) };
 

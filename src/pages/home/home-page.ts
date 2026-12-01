@@ -1,17 +1,18 @@
 import { Command, Component, Head, Router, UiSchema } from "@effect/ui";
 import { Html, HtmlHead } from "@effect/ui/html";
-import { Layer, Schema } from "effect";
+import { Effect, Layer, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 
-import { Analytics } from "@/domains/analytics/analytics";
-import { FeatureFlag, FeatureFlagKey } from "@/domains/analytics/feature-flag";
-import { UserFilter } from "@/domains/user/user-filter";
-import { UserList, UserListLoading } from "@/domains/user/user-list";
+import { Analytics } from "@/features/analytics/services/analytics";
+import { UserCreation } from "@/features/user/components/user-creation";
+import { UserFilter } from "@/features/user/components/user-filter";
+import {
+  UserList,
+  UserListLoading,
+} from "@/features/user/components/user-list";
+import { FeatureFlag, FeatureFlagKey } from "@/queries/feature-flag";
 import { AppRoute } from "@/routes";
-
-const CreateUserForm = Component.lazy("CreateUserForm", () =>
-  import("@/domains/user/user-form").then((module) => module.CreateUserForm),
-);
+import { Skeleton } from "@/shared/ui/skeleton";
 
 const HomeRoute = AppRoute.subset(["Home"]);
 
@@ -61,7 +62,14 @@ export const HomePageNoDeps = Html.component({
           .class("pl-3 text-2xl leading-loose font-semibold text-balance")
           .children("Effect Form Demo"),
         h.div.class("flex w-full flex-col gap-3 lg:flex-row").children(
-          canCreateUsers && CreateUserForm(h, {}),
+          canCreateUsers &&
+            UserCreation.render(h, {
+              props: {},
+              fallback: () =>
+                Skeleton(h, {
+                  class: "h-96 w-full lg:max-w-sm lg:min-w-sm",
+                }),
+            }),
           UserList(h, {
             props: { filter },
             fallback: () =>
@@ -84,6 +92,15 @@ export const HomePageNoDeps = Html.component({
   },
 });
 
+const UserCreationLive = Layer.unwrap(
+  Effect.promise(() => import("@/features/user/components/user-form")).pipe(
+    Effect.map(({ CreateUserForm }) => UserCreation.toLayer(CreateUserForm)),
+  ),
+);
+
 export const HomePage = HomePageNoDeps.pipe(
-  Component.provide(FeatureFlag.layer.pipe(Layer.provide(Analytics.layer))),
+  Component.provide([
+    FeatureFlag.layer.pipe(Layer.provide(Analytics.layer)),
+    UserCreationLive,
+  ]),
 );

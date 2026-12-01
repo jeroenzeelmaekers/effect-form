@@ -7,25 +7,27 @@ import {
   UiSchema,
 } from "@effect/ui";
 import { Html, HtmlHead } from "@effect/ui/html";
-import { Predicate, Schema, Stream } from "effect";
+import { Effect, Predicate, Schema, Stream } from "effect";
 
-import { Analytics } from "@/domains/analytics/analytics";
-import { CookieBanner } from "@/domains/analytics/cookie-banner";
-import { CommandCenter } from "@/domains/search/command-center";
+import { AppShell } from "@/components/app-shell";
+import { CookieBanner } from "@/features/analytics/components/cookie-banner";
+import { Analytics } from "@/features/analytics/services/analytics";
+import { CommandCenter } from "@/features/search/components/command-center";
+import { Theme, themeClass, themeColor } from "@/features/theme/domain/theme";
 import {
-  ApplyThemeColor,
-  StoreTheme,
   storedThemeChanges,
-  Theme,
-  themeClass,
-} from "@/domains/theme/theme";
+  writeStoredTheme,
+} from "@/features/theme/theme-storage";
 import { AboutPage } from "@/pages/about/about-page";
 import { HomePage } from "@/pages/home/home-page";
+import { NotFoundPage } from "@/pages/not-found-page";
 import { AppRoute } from "@/routes";
 import { Skeleton } from "@/shared/ui/skeleton";
 
 const AccountMenu = Component.lazy("AccountMenu", () =>
-  import("@/domains/account/account-menu").then((module) => module.AccountMenu),
+  import("@/features/account/components/account-menu").then(
+    (module) => module.AccountMenu,
+  ),
 );
 
 export const AppMessage = UiSchema.TaggedEnum({
@@ -33,6 +35,25 @@ export const AppMessage = UiSchema.TaggedEnum({
   LoadedStoredTheme: { theme: Theme },
   PickedAccountTheme: { theme: Theme },
 });
+
+export const StoreTheme = Command.make(
+  "theme/StoreTheme",
+  { args: { theme: Theme } },
+  ({ theme }) => Effect.sync(() => writeStoredTheme(theme)),
+);
+
+export const ApplyThemeColor = Command.make(
+  "theme/ApplyThemeColor",
+  { args: { theme: Theme } },
+  ({ theme }) =>
+    Effect.sync(() => {
+      for (const meta of document.querySelectorAll<HTMLMetaElement>(
+        'meta[name="theme-color"]',
+      )) {
+        meta.content = themeColor(theme, meta.media);
+      }
+    }),
+);
 
 const currentPage = (
   route: typeof AppRoute.Type,
@@ -45,6 +66,25 @@ const currentPage = (
 
 const navLinkClass =
   "text-muted-foreground hover:text-foreground aria-[current=page]:text-foreground transition-colors aria-[current=page]:font-bold";
+
+const NavLink = <M>(
+  h: Html.H<M>,
+  route: typeof AppRoute.Type,
+  options: {
+    readonly tag: (typeof AppRoute.Type)["_tag"];
+    readonly href: string;
+    readonly label: string;
+  },
+) =>
+  h.li(
+    h.a
+      .attrs({
+        href: options.href,
+        "aria-current": currentPage(route, options.tag),
+      })
+      .class(navLinkClass)
+      .children(options.label),
+  );
 
 export const AppNoDeps = Html.component({
   name: "App",
@@ -78,94 +118,53 @@ export const AppNoDeps = Html.component({
       ),
     ),
   ],
-  head: ({ model }) => {
-    const shared = [
-      Head.titleTemplate((title) => `${title} · Effect Form`),
-      HtmlHead.lang("en"),
-      HtmlHead.htmlClass(themeClass(model.theme)),
-      HtmlHead.meta({
-        name: "description",
-        content: "A demo of a form with data fetching, built with Effect UI.",
+  head: ({ model }) => [
+    Head.titleTemplate((title) => `${title} · Effect Form`),
+    HtmlHead.lang("en"),
+    HtmlHead.htmlClass(themeClass(model.theme)),
+    HtmlHead.meta({
+      name: "description",
+      content: "A demo of a form with data fetching, built with Effect UI.",
+    }),
+  ],
+  view: (h, { route, theme }) => {
+    const nav = h.nav.attr("aria-label", "Main").children(
+      h.ul.class("flex flex-row space-x-2").children(
+        NavLink(h, route, {
+          tag: "Home",
+          href: AppRoute.Home.href(),
+          label: "Home",
+        }),
+        NavLink(h, route, {
+          tag: "About",
+          href: AppRoute.About.href(),
+          label: "About",
+        }),
+      ),
+    );
+
+    const actions = [
+      CommandCenter(h, {}),
+      AccountMenu(h, {
+        props: { theme },
+        fallback: () => Skeleton(h, { class: "size-7 rounded-full" }),
+        onEmit: {
+          PickedTheme: ({ theme }) => AppMessage.PickedAccountTheme({ theme }),
+        },
       }),
     ];
 
-    if (Predicate.isTagged(model.route, "NotFound")) {
-      return [
-        Head.title("Page not found · Effect Form"),
-        ...shared,
-        HtmlHead.meta({
-          name: "description",
-          content: "This page does not exist.",
-        }),
-      ];
-    }
+    const main = AppRoute.match(route, {
+      Home: (route) =>
+        HomePage(h, { key: AppRoute.printPath(route), props: { route } }),
+      About: (route) => AboutPage(h, { key: AppRoute.printPath(route) }),
+      NotFound: () => NotFoundPage(h, {}),
+    });
 
-    return shared;
+    const footer = CookieBanner(h, {});
+
+    return AppShell(h, { slots: { nav, actions, main, footer } });
   },
-  view: (h, { route, theme }) =>
-    h.div(
-      h.a
-        .attr("href", "#main")
-        .class(
-          "bg-background text-foreground focus-visible:outline-ring fixed top-0 left-1/2 z-50 -translate-x-1/2 -translate-y-full rounded-b-md px-4 py-2 text-sm font-medium focus-visible:translate-y-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid motion-safe:transition-transform",
-        )
-        .children("Skip to content"),
-      h.header
-        .class("border-border flex items-center justify-between border-b p-2")
-        .children(
-          h.nav.attr("aria-label", "Main").children(
-            h.ul.class("flex flex-row space-x-2").children(
-              h.li(
-                h.a
-                  .attrs({
-                    href: AppRoute.Home.href(),
-                    "aria-current": currentPage(route, "Home"),
-                  })
-                  .class(navLinkClass)
-                  .children("Home"),
-              ),
-              h.li(
-                h.a
-                  .attrs({
-                    href: AppRoute.About.href(),
-                    "aria-current": currentPage(route, "About"),
-                  })
-                  .class(navLinkClass)
-                  .children("About"),
-              ),
-            ),
-          ),
-          CommandCenter(h, {}),
-          AccountMenu(h, {
-            props: { theme },
-            fallback: () => Skeleton(h, { class: "size-7 rounded-full" }),
-            onEmit: {
-              PickedTheme: ({ theme }) =>
-                AppMessage.PickedAccountTheme({ theme }),
-            },
-          }),
-        ),
-      h.main.attr("id", "main").children(
-        AppRoute.match(route, {
-          Home: (route) =>
-            HomePage(h, { key: AppRoute.printPath(route), props: { route } }),
-          About: (route) => AboutPage(h, { key: AppRoute.printPath(route) }),
-          NotFound: () =>
-            h.div
-              .class("p-3")
-              .children(
-                h.h1
-                  .class("text-2xl leading-loose font-semibold text-balance")
-                  .children("Page not found"),
-                h.a
-                  .attr("href", AppRoute.Home.href())
-                  .class("text-sm underline underline-offset-2")
-                  .children("Back to the users"),
-              ),
-        }),
-      ),
-      CookieBanner(h, {}),
-    ),
 });
 
 export const App = AppNoDeps.pipe(Component.provide(Analytics.layer));

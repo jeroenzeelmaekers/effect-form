@@ -18,15 +18,7 @@
       as="font"
       type="font/woff2"
       crossorigin />
-    <!-- Linked here rather than imported from the entry module, so the
-         server-rendered page is styled before any JavaScript runs. -->
     <link rel="stylesheet" href="/src/index.css" />
-    <!-- Applies a theme the user pinned before the first paint: the class on
-         <html> sets `color-scheme` (see index.css), and the theme-color metas
-         take the matching background. Without a stored theme, or without
-         JavaScript, the page follows the OS through the media queries.
-         `applyThemeColor` in src/domains/theme/theme.ts keeps the metas in
-         sync after a change. -->
     <script>
       (function () {
         try {
@@ -42,9 +34,7 @@
             .forEach(function (meta) {
               meta.content = colors[theme];
             });
-        } catch {
-          // Storage unavailable: follow the OS.
-        }
+        } catch {}
       })();
     </script>
   </head>
