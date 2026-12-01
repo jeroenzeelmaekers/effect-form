@@ -9,7 +9,6 @@ import {
 import { Html, HtmlHead } from "@effect/ui/html";
 import { Predicate, Schema, Stream } from "effect";
 
-import { AccountMenu } from "@/domains/account/components/account-menu";
 import { CommandCenter } from "@/domains/search/components/command-center";
 import { Analytics } from "@/infrastructure/analytics";
 import { AboutPage } from "@/pages/about/about-page";
@@ -24,6 +23,12 @@ import {
   Theme,
   themeClass,
 } from "@/shared/theme/theme";
+
+const AccountMenu = Component.lazy("AccountMenu", () =>
+  import("@/domains/account/components/account-menu").then(
+    (module) => module.AccountMenu,
+  ),
+);
 
 export const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },

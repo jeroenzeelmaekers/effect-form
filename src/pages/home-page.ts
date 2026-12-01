@@ -5,10 +5,15 @@ import { AsyncResult } from "effect/reactivity";
 
 import { FeatureFlag } from "@/domains/analytics/feature-flag";
 import { UserFilter } from "@/domains/user/components/user-filter";
-import { CreateUserForm } from "@/domains/user/components/user-form";
 import { UserList, UserListLoading } from "@/domains/user/components/user-list";
 import { Analytics } from "@/infrastructure/analytics";
 import { AppRoute } from "@/routes";
+
+const CreateUserForm = Component.lazy("CreateUserForm", () =>
+  import("@/domains/user/components/user-form").then(
+    (module) => module.CreateUserForm,
+  ),
+);
 
 const HomeRoute = AppRoute.subset(["Home"]);
 
