@@ -31,7 +31,6 @@ export const AppMessage = UiSchema.TaggedEnum({
   PickedAccountTheme: { theme: Theme },
 });
 
-/** `aria-current="page"` for the link of the route being shown. */
 const currentPage = (
   route: typeof AppRoute.Type,
   tag: (typeof AppRoute.Type)["_tag"],
@@ -44,24 +43,8 @@ const currentPage = (
 const navLinkClass =
   "text-muted-foreground hover:text-foreground aria-[current=page]:text-foreground transition-colors aria-[current=page]:font-bold";
 
-/**
- * The root component: the application shell around the current page.
- *
- * - A visually hidden skip-to-content link for keyboard and screen-reader
- *   users.
- * - A top `<header>` with the main navigation, the command center and the
- *   account menu.
- * - A `<main id="main">` area with the page for the current route.
- * - The cookie banner for analytics opt-in.
- *
- * The root owns the two pieces of app-wide state: the route, which the
- * Router delivers as messages, and the theme, which it writes to `<html>`
- * through the document head.
- */
 export const AppNoDeps = Html.component({
   name: "App",
-  // The first route arrives through props and every later one as a message,
-  // which keeps `init` pure and puts navigation in the log.
   props: Schema.Struct({ route: AppRoute }),
   model: Schema.Struct({
     route: AppRoute,
@@ -69,10 +52,6 @@ export const AppNoDeps = Html.component({
   }),
   message: AppMessage,
 }).make({
-  // The server can't read the stored theme, so every render starts from
-  // `system`, which leaves the colors to the stylesheet's media query. In the
-  // browser the Subscription below reports the stored theme at once, and the
-  // inline script in `index.html` has already put its class on `<html>`.
   init: ($) => ({ route: $.props.route, theme: "system" }),
   update: {
     ChangedRoute: ($, { route }) => $.evolve({ route }),
@@ -90,7 +69,6 @@ export const AppNoDeps = Html.component({
     Router.subscription(AppRoute, model.route, (route) =>
       AppMessage.ChangedRoute({ route }),
     ),
-    // The stored theme on load, and again whenever another tab changes it.
     Subscription.make("stored-theme", null, () =>
       storedThemeChanges().pipe(
         Stream.map((theme) => AppMessage.LoadedStoredTheme({ theme })),
@@ -102,16 +80,12 @@ export const AppNoDeps = Html.component({
       Head.titleTemplate((title) => `${title} · Effect Form`),
       HtmlHead.lang("en"),
       HtmlHead.htmlClass(themeClass(model.theme)),
-      // Pages override it with a description of their own.
       HtmlHead.meta({
         name: "description",
         content: "A demo of a form with data fetching, built with Effect UI.",
       }),
     ];
 
-    // Pages set their own title, which the template above wraps. The
-    // not-found page is drawn by the root itself, so its title is written
-    // out in full.
     if (Predicate.isTagged(model.route, "NotFound")) {
       return [
         Head.title("Page not found · Effect Form"),
@@ -161,7 +135,6 @@ export const AppNoDeps = Html.component({
           CommandCenter(h, {}),
           AccountMenu(h, {
             props: { theme },
-            // Holds the avatar's place in the server render.
             fallback: () => Skeleton(h, { class: "size-7 rounded-full" }),
             onEmit: {
               PickedTheme: ({ theme }) =>
@@ -170,8 +143,6 @@ export const AppNoDeps = Html.component({
           }),
         ),
       h.main.attr("id", "main").children(
-        // Keyed by path, so a new path mounts a fresh page while a search
-        // change, such as the user filter, updates the page in place.
         AppRoute.match(route, {
           Home: (route) =>
             HomePage(h, { key: AppRoute.printPath(route), props: { route } }),
@@ -194,6 +165,4 @@ export const AppNoDeps = Html.component({
     ),
 });
 
-// Analytics holds the PostHog client, so the root owns its lifetime and the
-// components below share that one instance.
 export const App = AppNoDeps.pipe(Component.provide(Analytics.layer));

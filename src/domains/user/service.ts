@@ -1,111 +1,52 @@
 import { Context, Effect, Layer, Schema } from "effect";
-import { HttpBody, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { HttpClientRequest } from "effect/http";
 
 import { User, UserForm } from "@/domains/user/model";
-import { ApiClient } from "@/shared/api/client";
-import {
-  catchHttpClientError,
-  getCurrentTraceId,
-  NetworkError,
-  NotFoundError,
-  ValidationError,
-} from "@/shared/api/errors";
+import { type ApiError, ApiClient } from "@/shared/api/client";
 
 interface UserServiceInterface {
-  readonly getUsers: Effect.Effect<
-    ReadonlyArray<User>,
-    NetworkError | NotFoundError | ValidationError
-  >;
-  readonly createUser: (
-    formValues: Schema.Schema.Type<typeof UserForm>,
-  ) => Effect.Effect<User, NetworkError | NotFoundError | ValidationError>;
+  readonly getUsers: Effect.Effect<ReadonlyArray<User>, ApiError>;
+  readonly createUser: (formValues: UserForm) => Effect.Effect<User, ApiError>;
 }
 
-/**
- * Effect service that provides user-related API operations.
- *
- * Depends on `ApiClient` for HTTP execution. All operations are traced via
- * OpenTelemetry spans and map low-level HTTP/schema failures to typed domain
- * errors (`NetworkError`, `ValidationError`).
- *
- * Available methods (injected via `make`):
- * - `getUsers` — fetches all users from `GET /users`, returns `User[]`.
- *   Fails with `NetworkError | ValidationError`. Times out after 10 seconds.
- * - `createUser` — posts a new user to `POST /users`, returns the created `User`.
- *   Fails with `NetworkError | ValidationError`. Times out after 15 seconds.
- *
- * @example
- * const users = yield* UserService.pipe(
- *   Effect.flatMap((service) => service.getUsers)
- * );
- */
 export class UserService extends Context.Service<
   UserService,
   UserServiceInterface
 >()("effect-form/domains/user/UserService") {
-  /** Live `Layer` that constructs `UserService` using `ApiClient`. */
   static readonly layer = Layer.effect(
     this,
     Effect.gen(function* () {
       const client = yield* ApiClient;
 
-      const getUsers = Effect.gen(function* () {
-        const traceId = yield* getCurrentTraceId;
-        const request = HttpClientRequest.get("/users");
-
-        const response = yield* client.execute(request).pipe(
-          Effect.timeout("10 seconds"),
-          Effect.catchTags({
-            HttpClientError: catchHttpClientError(traceId),
-            TimeoutError: () => Effect.fail(new NetworkError({ traceId })),
-          }),
-        );
-
-        return yield* HttpClientResponse.schemaBodyJson(Schema.Array(User))(
-          response,
-        ).pipe(
-          Effect.tap((data) =>
-            Effect.logInfo(`[USER] fetching ${data.length} users`),
+      const getUsers = client
+        .json(HttpClientRequest.get("/users"), Schema.Array(User), {
+          timeout: "10 seconds",
+        })
+        .pipe(
+          Effect.tap((users) =>
+            Effect.logInfo("Fetched users").pipe(
+              Effect.annotateLogs({ count: users.length }),
+            ),
           ),
-          Effect.catchTags({
-            HttpClientError: catchHttpClientError(traceId),
-            SchemaError: () => Effect.fail(new ValidationError({ traceId })),
-          }),
+          Effect.withSpan("UserService.getUsers"),
         );
-      }).pipe(Effect.withSpan("UserService.getUsers"));
 
       const createUser = Effect.fn("UserService.createUser")(function* (
-        formValues: Schema.Schema.Type<typeof UserForm>,
+        formValues: UserForm,
       ) {
-        const traceId = yield* getCurrentTraceId;
-
-        const body = yield* HttpBody.json(formValues).pipe(
-          Effect.catchTag("HttpBodyError", () =>
-            Effect.fail(new ValidationError({ traceId })),
-          ),
-        );
-
         const request = HttpClientRequest.post("/users").pipe(
-          HttpClientRequest.setBody(body),
+          HttpClientRequest.bodyJsonUnsafe(formValues),
         );
 
-        const response = yield* client.execute(request).pipe(
-          Effect.timeout("15 seconds"),
-          Effect.catchTags({
-            HttpClientError: catchHttpClientError(traceId),
-            TimeoutError: () => Effect.fail(new NetworkError({ traceId })),
-          }),
+        const user = yield* client.json(request, User, {
+          timeout: "15 seconds",
+        });
+
+        yield* Effect.logInfo("Created user").pipe(
+          Effect.annotateLogs({ userId: user.id }),
         );
 
-        return yield* HttpClientResponse.schemaBodyJson(User)(response).pipe(
-          Effect.tap((data) =>
-            Effect.logInfo(`[USER] Created user with id: ${data.id}`),
-          ),
-          Effect.catchTags({
-            HttpClientError: catchHttpClientError(traceId),
-            SchemaError: () => Effect.fail(new ValidationError({ traceId })),
-          }),
-        );
+        return user;
       });
 
       return UserService.of({ getUsers, createUser });

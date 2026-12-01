@@ -41,13 +41,11 @@ const valid = {
   language: "en",
 };
 
-/** A form whose user list has loaded, so its fieldset is enabled. */
 const makeScene = Effect.map(
   HtmlScene.make(CreateUserFormNoDeps, {}),
   (scene) => scene.loaded("users", [alice]),
 );
 
-/** A story with every field filled in with valid values. */
 const filledStory = Effect.map(Story.make(CreateUserFormNoDeps, {}), (story) =>
   story
     .loaded("users", [alice])
@@ -165,7 +163,6 @@ describe("CreateUserForm", () => {
         );
 
         assert.strictEqual(s.model.status, "error");
-        // The timer runs while the outcome shows.
         assert.include(s.subscriptions.join(), "status");
 
         s.send(UserFormMessage.CompletedWaitBeforeIdle());
@@ -182,7 +179,6 @@ describe("CreateUserForm", () => {
           .type(email, valid.email)
           .expect(name)
           .toHaveValue(valid.name)
-          // No language yet, so the submit shows its error instead of saving.
           .click(submit)
           .resolve(HtmlCommand.Focus, focused)
           .expect(error("language"))
@@ -276,7 +272,6 @@ describe("CreateUserForm", () => {
             "aria-describedby",
             "effect-form-select-language-error",
           )
-          // Focus announces the errors, so none is a live region.
           .expect(HtmlLocator.role("alert"))
           .toBeAbsent();
       }),

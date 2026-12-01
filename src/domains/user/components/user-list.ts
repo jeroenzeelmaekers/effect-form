@@ -10,6 +10,7 @@ import { ListUsers, UsersTag } from "@/domains/user/queries/list-users";
 import { Button } from "@/shared/components/ui/button";
 import { ErrorBlock } from "@/shared/components/ui/error";
 import { Icon } from "@/shared/components/ui/icon";
+import { Pagination } from "@/shared/components/ui/pagination";
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import {
   Table,
@@ -45,12 +46,9 @@ const columns: ReadonlyArray<{
 export const UserListMessage = UiSchema.TaggedEnum({
   ClickedSort: { column: SortColumn },
   ClickedRetry: {},
+  SelectedPage: { page: Schema.Number },
 });
 
-/**
- * Refetches the users after a failed load. It has nothing to report: the
- * query's new result re-renders the list.
- */
 export class RefetchUsers extends Command.Service<RefetchUsers>()(
   "users/RefetchUsers",
   { invalidates: () => [UsersTag] },
@@ -58,7 +56,6 @@ export class RefetchUsers extends Command.Service<RefetchUsers>()(
   static readonly layer = this.toLayer(Effect.succeed(() => Effect.void));
 }
 
-/** Cycles a column through ascending, descending and unsorted. */
 const nextSort = (sort: Sort | null, column: SortColumn): Sort | null => {
   if (sort?.column !== column) return { column, direction: "asc" };
 
@@ -98,14 +95,23 @@ const ariaSort = (direction: "asc" | "desc" | null) => {
   return "none";
 };
 
-/** What the status region says after a sort changed. */
 const sortAnnouncement = (sort: Sort | null) => {
   if (sort === null) return "Sort cleared";
 
   return `Sorted by ${sort.column}, ${ariaSort(sort.direction)}`;
 };
 
-/** A negative id marks an optimistic row that is still being saved. */
+export const PAGE_SIZE = 5;
+
+const pageCountOf = (total: number) =>
+  Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+const clampPage = (page: number, pageCount: number) =>
+  Math.min(Math.max(1, page), pageCount);
+
+const pageOf = (users: ReadonlyArray<User>, page: number) =>
+  users.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
 const isSaving = (user: User) => user.id < 0;
 
 const rowClass = (user: User) => {
@@ -135,18 +141,14 @@ const UserListDef = Html.component({
   props: Schema.Struct({ filter: Schema.String }),
   model: Schema.Struct({
     sort: Schema.NullOr(Sort),
-    // What the sort status region says: empty until a sort changed.
     announcement: Schema.String,
+    page: Schema.Number,
   }),
   message: UserListMessage,
   queries: { users: { query: ListUsers, args: () => ({}) } },
   slots: ["filter"],
 });
 
-/**
- * The skeleton table shown while the users load. It is also what a server
- * render shows in place of the list, whose data only loads in the browser.
- */
 export const UserListLoading = <M>(h: Html.H<M>) =>
   h.div.attr("data-testid", "user-list-loading").children(
     h.p.attr("role", "status").class("sr-only").children("Loading users…"),
@@ -188,7 +190,6 @@ const SortIcon = <M>(h: Html.H<M>, direction: "asc" | "desc" | null) => {
   return null;
 };
 
-/** The first column names its row, so it renders as a row header. */
 const UserCell = <M>(h: Html.H<M>, column: SortColumn, user: User) => {
   const text = user[column];
 
@@ -218,8 +219,6 @@ const dataTable = UserListDef.fragment(
     announcement: string,
   ) =>
     h.div.children(
-      // One status region for every re-sort: it is always rendered, so the
-      // change of its text is what assistive technology announces.
       h.p
         .attrs({ role: "status", "data-testid": "sort-status" })
         .class("sr-only")
@@ -310,30 +309,20 @@ const failure = UserListDef.fragment(
     }),
 );
 
-/**
- * Displays the list of users from the {@link ListUsers} query.
- *
- * Renders a skeleton table while the first fetch is in progress. Once data
- * is available the list is filtered client-side with the `filter` prop and
- * shown in a table whose column headers cycle through ascending, descending
- * and unsorted.
- *
- * Typed failures — `NotFoundError`, `NetworkError`, `ValidationError` — and
- * a generic fallback each render a distinct error block with a mailto link
- * that pre-fills the OTel trace ID for support.
- *
- * The `filter` slot holds the filter input, which the parent owns because
- * the active filter lives in the URL.
- */
 export const UserListNoDeps = UserListDef.make({
-  init: () => ({ sort: null, announcement: "" }),
+  init: () => ({ sort: null, announcement: "", page: 1 }),
   update: {
     ClickedSort: ($, { column }) => {
       const sort = nextSort($.model.sort, column);
 
-      return $.evolve({ sort, announcement: sortAnnouncement(sort) });
+      return $.evolve({
+        sort,
+        announcement: sortAnnouncement(sort),
+        page: 1,
+      });
     },
     ClickedRetry: ($) => $.set($.model).run(RefetchUsers.make()),
+    SelectedPage: ($, { page }) => $.evolve({ page }),
   },
   view: (h, model) => {
     const ast = parseFilterQuery(h.props.filter);
@@ -343,7 +332,6 @@ export const UserListNoDeps = UserListDef.make({
       .attr("aria-label", "Users")
       .class("min-w-0 flex-1");
 
-    // A refetch after a failure shows the skeleton again, not the old error.
     if (AsyncResult.isWaiting(result) && !AsyncResult.isSuccess(result)) {
       return section.children(
         h.div
@@ -394,28 +382,41 @@ export const UserListNoDeps = UserListDef.make({
             subject: "Effect form: Unexpected error",
           }),
         )
-        .onSuccess((users) =>
-          h.div
-            .class("flex flex-col gap-2")
-            .children(
-              h.slots.filter,
-              dataTable(
-                h,
-                sortUsers(applyFilter(Array.from(users), ast), model.sort),
-                model.sort,
-                ast !== null,
-                model.announcement,
-              ),
+        .onSuccess((users) => {
+          const visible = sortUsers(
+            applyFilter(Array.from(users), ast),
+            model.sort,
+          );
+
+          const pageCount = pageCountOf(visible.length);
+
+          const page = clampPage(model.page, pageCount);
+
+          return h.div.class("flex flex-col gap-2").children(
+            h.slots.filter,
+            dataTable(
+              h,
+              pageOf(visible, page),
+              model.sort,
+              ast !== null,
+              model.announcement,
             ),
-        )
+            pageCount > 1 &&
+              Pagination(h, {
+                label: "User pages",
+                page,
+                pageCount,
+                class: "justify-end",
+                onSelect: (selected) =>
+                  UserListMessage.SelectedPage({ page: selected }),
+              }),
+          );
+        })
         .render(),
     );
   },
 });
 
-// The API is only reachable from the browser (through the `/api` proxy), so
-// these Layers stay off the server: it renders the caller's fallback and the
-// browser builds the list after hydration.
 export const UserList = Component.provide(
   UserListNoDeps,
   Layer.mergeAll(ListUsers.layerLive, RefetchUsers.layer),

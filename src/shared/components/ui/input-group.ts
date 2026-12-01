@@ -7,10 +7,6 @@ import { cn } from "@/shared/lib/utils";
 
 type ClassOption = { readonly class?: string | undefined };
 
-/**
- * Frames an input with addons (icons, text, buttons) so they read as one
- * control. The focus ring follows the {@link InputGroupInput} inside.
- */
 export const InputGroup = <M>(h: Html.H<M>, options: ClassOption = {}) =>
   h.div
     .attrs({ "data-slot": "input-group", role: "group" })

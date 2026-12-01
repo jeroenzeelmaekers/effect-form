@@ -17,14 +17,12 @@ import { cn, overlayMotion } from "@/shared/lib/utils";
 
 const AppNavigation = Router.navigable(AppRoute);
 
-/** What the status region says: read out while a prompt is processed. */
 const busyText = (isPending: boolean) => {
   if (isPending) return "Processing your prompt…";
 
   return "";
 };
 
-/** Submitting again while a prompt is processed does nothing. */
 const submittedPrompt = (isPending: boolean) => {
   if (isPending) return undefined;
 
@@ -36,18 +34,10 @@ export const CommandCenterMessage = UiSchema.TaggedEnum({
   RequestedClose: {},
   UpdatedPrompt: { prompt: Schema.String },
   SubmittedPrompt: {},
-  // `filter` is the user filter the model asked to show, absent when it
-  // asked for nothing.
   SucceededProcessPrompt: { filter: Schema.optional(Schema.String) },
   FailedProcessPrompt: {},
 });
 
-/**
- * Sends a natural-language prompt to the AI `CommandService`.
- *
- * A newer prompt replaces one still in flight, so the answer always belongs
- * to what was last submitted.
- */
 export class ProcessPrompt extends Command.Service<ProcessPrompt>()(
   "search/ProcessPrompt",
   {
@@ -74,14 +64,6 @@ export class ProcessPrompt extends Command.Service<ProcessPrompt>()(
   ).pipe(Layer.provide(CommandService.layer));
 }
 
-/**
- * The command palette: a prompt field in a dialog, opened from its button
- * or with Ctrl/Cmd+K.
- *
- * Submitting sends the prompt to the AI command service. When the model asks
- * to show users, the palette closes and navigates to the users page with the
- * filter in the URL.
- */
 export const CommandCenterNoDeps = Html.component({
   name: "CommandCenter",
   model: Schema.Struct({
@@ -190,9 +172,6 @@ export const CommandCenterNoDeps = Html.component({
                   )
                   .children(
                     h.div.class("flex items-center gap-1 p-1 pb-0").children(
-                      // A form, so Enter submits through the browser's
-                      // implicit submission, which waits for an IME
-                      // composition to end.
                       h.form
                         .attr("novalidate", "")
                         .class("relative min-w-0 flex-1")
@@ -235,8 +214,6 @@ export const CommandCenterNoDeps = Html.component({
                         .attr("aria-label", "Close command palette")
                         .children(Icon(h, X)),
                     ),
-                    // Always in the document, so the change of its text
-                    // is announced.
                     h.p
                       .attr("role", "status")
                       .class("sr-only")

@@ -32,18 +32,6 @@ const HINT_ID = "user-filter-hint";
 
 const INPUT_ID = "user-filter-input";
 
-/**
- * Scores how well `candidate` matches `query` using a fuzzy, consecutive-bonus
- * algorithm.
- *
- * Return values:
- * - `-1`  sentinel: not a match (some query characters were not found in candidate)
- * - `0`   all characters matched but none were consecutive (lowest valid match)
- * - `>0`  matched with consecutive runs; higher = tighter / earlier match
- *
- * A score of `0` is still a valid (low-confidence) match and should be shown
- * in suggestions.
- */
 function fuzzyScore(candidate: string, query: string): number {
   if (!query) return 0;
   const c = candidate.toLowerCase();
@@ -85,7 +73,6 @@ export function getFuzzySuggestions(input: string): ReadonlyArray<Suggestion> {
     .map(({ label, hint }) => ({ label, hint }));
 }
 
-/** Indexes of the characters of `label` that the fuzzy match of `query` hit. */
 function matchedIndexes(label: string, query: string): ReadonlySet<number> {
   const q = query.toLowerCase();
   const l = label.toLowerCase();
@@ -116,10 +103,6 @@ function segmentKey(segment: RawToken, index: number): string {
   }
 }
 
-/**
- * The label of a field or text segment, for chips, announcements and
- * aria-labels. Empty for operators and parentheses.
- */
 function segmentLabel(segment: RawToken | undefined): string {
   if (segment === undefined) return "";
 
@@ -133,11 +116,6 @@ function segmentLabel(segment: RawToken | undefined): string {
 const isChip = (segment: RawToken | undefined) =>
   segment?.kind === "field" || segment?.kind === "text";
 
-/**
- * Appends the tokens of `raw` to `segments`, skipping a second operator in a
- * row and a closing parenthesis with nothing to close. `undefined` when `raw`
- * holds no token.
- */
 function appendTokens(
   segments: ReadonlyArray<RawToken>,
   raw: string,
@@ -170,10 +148,6 @@ function appendTokens(
   return merged;
 }
 
-/**
- * Removes the segment at `index`. A parenthesis takes its matching
- * counterpart with it, and operators left dangling are dropped.
- */
 function removeSegmentAt(
   segments: ReadonlyArray<RawToken>,
   index: number,
@@ -226,7 +200,6 @@ function removeSegmentAt(
   });
 }
 
-/** The index step an arrow key asks for: forward for ArrowRight, back otherwise. */
 const stepOf = (key: string) => {
   if (key === "ArrowRight") return 1;
 
@@ -280,7 +253,6 @@ export const UserFilterMessage = UiSchema.TaggedEnum({
 });
 
 export const UserFilterEvents = UiSchema.TaggedEnum({
-  /** Asks for the filter query to become `query`. Empty clears the filter. */
   RequestedQuery: { query: Schema.String },
 });
 
@@ -312,21 +284,16 @@ const UserFilterDef = Html.component({
     ),
     selected: Schema.NullOr(Range),
     announcement: Schema.String,
-    // Where the suggestions popup was last placed: below the input, or
-    // above it when there is no room below.
     placement: Schema.NullOr(Positioning.Placement),
   }),
   message: UserFilterMessage,
   events: UserFilterEvents,
-  // Selection, the open edit and the suggestion highlight belong to one
-  // visit: after Back the filter itself comes from the URL.
   restore: false,
 });
 
 const requestQuery = (segments: ReadonlyArray<RawToken>) =>
   UserFilterEvents.RequestedQuery({ query: serializeTokens([...segments]) });
 
-/** Commits typed text as tokens at the end of the filter. */
 const commitToken = UserFilterDef.update(($) => {
   const segments = queryToSegments($.props.query);
   const next = appendTokens(segments, $.model.input);
@@ -340,7 +307,6 @@ const commitToken = UserFilterDef.update(($) => {
   }).emit(requestQuery(next));
 });
 
-/** Accepts a suggestion: a field prefix fills the input, the rest commits. */
 const acceptSuggestion = (label: string) =>
   UserFilterDef.update(($) => {
     if (label.endsWith(":")) {
@@ -399,7 +365,6 @@ const clearAll = UserFilterDef.update(($) =>
     .emit(UserFilterEvents.RequestedQuery({ query: "" })),
 );
 
-/** Selects the chip at `index`, extending the current range with Shift. */
 const selectChip = (index: number, shift: boolean) =>
   UserFilterDef.update(($) => {
     if (!isChip(queryToSegments($.props.query)[index])) return $.model;
@@ -430,11 +395,9 @@ const startEdit = (index: number) =>
     }).run(focusEdit);
   });
 
-/** Replaces the edited chip with what was typed, or removes it when empty. */
 const commitEdit = UserFilterDef.update(($) => {
   const editing = $.model.editing;
 
-  // The edit input also blurs as it unmounts, after the edit already ended.
   if (editing === null) return $.model;
 
   const segments = queryToSegments($.props.query);
@@ -523,7 +486,6 @@ const pressedChipKey = UserFilterDef.update(
     }
 
     if (key === "ArrowRight") {
-      // Past the last chip, focus goes back to the text input.
       if (index >= segments.length - 1) return $.set($.model).run(focusInput);
 
       return $.set($.model).run(focusChip(index + 1));
@@ -550,8 +512,6 @@ const pressedChipKey = UserFilterDef.update(
 const chipClass =
   "border-border h-5 gap-0.5 rounded-sm border px-1.5 py-0 font-mono text-xs";
 
-// A 24px target, larger than the chip it sits in: the negative margins keep
-// the chip's own height.
 const removeButtonClass =
   "-my-1 -mr-1.5 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-60 transition-opacity hover:opacity-100 focus-visible:ring-1 focus-visible:ring-current focus-visible:outline-none";
 
@@ -687,8 +647,6 @@ const userFilterView = UserFilterDef.view((h, model) => {
           )
           .children(
             h.span.attr("aria-hidden", "true").children(segment.op),
-            // Lowercase, so a screen reader says the word instead of
-            // spelling the letters.
             h.span.class("sr-only").children(segment.op.toLowerCase()),
           );
       case "lparen":
@@ -716,9 +674,6 @@ const userFilterView = UserFilterDef.view((h, model) => {
     },
   );
 
-  // The listbox stays in the document while it's closed, so the input's
-  // aria-controls always points at it. It's a manual popover, so it shows
-  // in the top layer, where no ancestor's overflow clips it.
   const listbox = h.ul
     .attrs({
       id: LISTBOX_ID,
@@ -735,46 +690,39 @@ const userFilterView = UserFilterDef.view((h, model) => {
       suggestions.map((suggestion, index) => {
         const hits = matched(suggestion.label);
 
-        return (
-          h.li
-            .key(suggestion.label)
-            .attrs({
-              id: `${LISTBOX_ID}-option-${index}`,
-              role: "option",
-              "aria-selected": booleanAttribute(index === activeIndex),
-              "aria-label": suggestion.label,
-            })
-            .class(
-              "text-muted-foreground flex cursor-pointer items-center justify-between gap-4 px-3 py-1.5 font-mono text-xs transition-colors",
-              index === activeIndex && "bg-accent text-accent-foreground",
-            )
-            // Cancelling mousedown keeps focus in the input.
-            .on("mousedown", UserFilterMessage.PressedSuggestion({ index }), {
-              preventDefault: true,
-            })
-            .on("pointerenter", UserFilterMessage.HoveredSuggestion({ index }))
-            .children(
-              // The option's aria-label carries the name, so the
-              // per-character marks stay out of the accessibility tree.
-              h.span.attr("aria-hidden", "true").children(
-                // Labels are ASCII field names and operators, so
-                // splitting by code unit is safe.
-                suggestion.label.split("").map((character, i) => {
-                  if (!hits.has(i)) {
-                    return h.span.key(String(i)).children(character);
-                  }
+        return h.li
+          .key(suggestion.label)
+          .attrs({
+            id: `${LISTBOX_ID}-option-${index}`,
+            role: "option",
+            "aria-selected": booleanAttribute(index === activeIndex),
+            "aria-label": suggestion.label,
+          })
+          .class(
+            "text-muted-foreground flex cursor-pointer items-center justify-between gap-4 px-3 py-1.5 font-mono text-xs transition-colors",
+            index === activeIndex && "bg-accent text-accent-foreground",
+          )
+          .on("mousedown", UserFilterMessage.PressedSuggestion({ index }), {
+            preventDefault: true,
+          })
+          .on("pointerenter", UserFilterMessage.HoveredSuggestion({ index }))
+          .children(
+            h.span.attr("aria-hidden", "true").children(
+              suggestion.label.split("").map((character, i) => {
+                if (!hits.has(i)) {
+                  return h.span.key(String(i)).children(character);
+                }
 
-                  return h.mark
-                    .key(String(i))
-                    .class("text-foreground bg-transparent font-semibold")
-                    .children(character);
-                }),
-              ),
-              h.span
-                .class("text-muted-foreground/60 font-sans text-[0.6rem]")
-                .children(suggestion.hint),
-            )
-        );
+                return h.mark
+                  .key(String(i))
+                  .class("text-foreground bg-transparent font-semibold")
+                  .children(character);
+              }),
+            ),
+            h.span
+              .class("text-muted-foreground/60 font-sans text-[0.6rem]")
+              .children(suggestion.hint),
+          );
       }),
     );
 
@@ -795,7 +743,6 @@ const userFilterView = UserFilterDef.view((h, model) => {
       .attr("for", INPUT_ID)
       .class("text-xs font-medium")
       .children("Filter users"),
-    // Visually hidden live region for screen reader announcements.
     h.span
       .attrs({ role: "status", "aria-live": "polite", "aria-atomic": "true" })
       .class("sr-only")
@@ -806,14 +753,11 @@ const userFilterView = UserFilterDef.view((h, model) => {
           type: "button",
           "aria-label": "Wrap selection in parentheses",
           "aria-keyshortcuts": "Control+G Meta+G",
-          // Keyboard users wrap with Ctrl/Cmd+G from the chip they
-          // selected, so the button stays out of the tab order.
           tabindex: "-1",
         })
         .class(
           "border-primary/50 text-primary hover:bg-primary/10 bg-popover absolute -top-7 left-1/2 z-10 flex -translate-x-1/2 cursor-pointer items-center gap-0.5 rounded border px-1.5 py-0.5 font-mono text-xs whitespace-nowrap shadow-sm transition-colors",
         )
-        // Cancelling mousedown keeps focus, and so the selection, in place.
         .on("mousedown", UserFilterMessage.PressedWrap(), {
           preventDefault: true,
         })
@@ -854,7 +798,6 @@ const userFilterView = UserFilterDef.view((h, model) => {
           .on(
             "keydown",
             ({ composing, ctrl, key, meta, shift }) => {
-              // Enter and Space confirm an IME composition, not a token.
               if (composing) return undefined;
 
               const mod = ctrl || meta;
@@ -886,7 +829,6 @@ const userFilterView = UserFilterDef.view((h, model) => {
             .on("click", UserFilterMessage.ClickedClear())
             .children(Icon(h, X, { class: "size-3.5" })),
       ),
-    // Visually hidden usage hint, read through aria-describedby.
     h.span
       .attr("id", HINT_ID)
       .class("sr-only")
@@ -897,27 +839,6 @@ const userFilterView = UserFilterDef.view((h, model) => {
   );
 });
 
-/**
- * Token-based combobox filter input for the user list.
- *
- * Tokenizes the user's input into typed filter chips (field filters such as
- * `name:john`, free-text terms, and boolean operators `AND` / `OR`). The
- * filter itself is controlled: it arrives as the `query` prop and every
- * change is asked for with `RequestedQuery`, so the parent can keep it in the
- * URL.
- *
- * Keyboard interactions:
- * - `Space` / `Enter` — commit the current input as a token
- * - `Backspace` (empty input) — remove the last token
- * - `ArrowDown` / `ArrowUp` — navigate the autocomplete suggestion list
- * - `Tab` / `Enter` (suggestion focused) — accept the highlighted suggestion
- * - `Escape` (suggestion open) — dismiss suggestions
- * - `Escape` (no suggestions, filter active) — clear all tokens
- * - `ArrowLeft` / `ArrowRight` (empty input) — move keyboard focus through chips
- * - `Shift+ArrowLeft` / `Shift+ArrowRight` (chip focused) — extend chip selection range
- * - `Enter` / `F2` (chip focused) — enter edit mode for that chip
- * - `Ctrl+G` / `Cmd+G` (selection active) — wrap selection in parentheses
- */
 export const UserFilter = UserFilterDef.make({
   init: () => ({
     input: "",
@@ -930,15 +851,12 @@ export const UserFilter = UserFilterDef.make({
   update: {
     UpdatedInput: ($, { value }) => $.evolve({ input: value, activeIndex: -1 }),
     PressedInputKey: pressedInputKey,
-    // Leaving the input commits what was typed, unless a chip is being
-    // edited: its input took the focus.
     BlurredInput: ($) => {
       if ($.model.editing !== null) return $.model;
 
       return $.combine(commitToken);
     },
     ClickedInput: ($) => $.evolve({ selected: null }),
-    // Shift+click extends a chip selection, so it must not steal focus.
     ClickedBar: ($, { shift }) => {
       if (shift) return $.model;
 

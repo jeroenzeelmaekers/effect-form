@@ -24,7 +24,6 @@ const fieldVariants = cva(
   },
 );
 
-/** Lays out a label, a control and its error as one form field. */
 export const Field = <M>(
   h: Html.H<M>,
   {
@@ -52,20 +51,12 @@ export const FieldLabel = <M>(h: Html.H<M>, options: ClassOption = {}) =>
     .attr("data-slot", "field-label")
     .class(cn(fieldLabelClass, options.class));
 
-/**
- * The `*` after a required field's label. It is hidden from assistive
- * technology, which hears the control's native `required` instead.
- */
 export const FieldRequiredMark = <M>(h: Html.H<M>) =>
   h.span
     .attrs({ "aria-hidden": "true", "data-slot": "field-required-mark" })
     .class("text-destructive")
     .children("*");
 
-/**
- * Help text for a field. List its `id` in the control's `aria-describedby`,
- * so screen readers read it with the control.
- */
 export const FieldDescription = <M>(
   h: Html.H<M>,
   { class: className, id }: ClassOption & { readonly id: string },
@@ -74,12 +65,6 @@ export const FieldDescription = <M>(
     .attrs({ id, "data-slot": "field-description" })
     .class(cn("text-muted-foreground text-xs/relaxed font-normal", className));
 
-/**
- * The error of a field. One error is shown as text, several as a list. Draw
- * it only while the field is invalid, and list its `id` in the control's
- * `aria-describedby` while it shows. It is no live region: moving focus to
- * the first invalid field on a failed submit announces it instead.
- */
 export const FieldError = <M>(
   h: Html.H<M>,
   errors: ReadonlyArray<string>,

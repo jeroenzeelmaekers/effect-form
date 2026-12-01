@@ -42,10 +42,6 @@ const headingOf = <M>(h: Html.H<M>, level: 2 | 3 | 4 | 5 | 6) => {
   return h.h2;
 };
 
-/**
- * The card's heading, an `<h2>` unless `level` names another rank to fit
- * the outline of the page the card sits in.
- */
 export const CardTitle = <M>(
   h: Html.H<M>,
   {

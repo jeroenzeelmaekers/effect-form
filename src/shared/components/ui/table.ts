@@ -5,13 +5,7 @@ import { cn } from "@/shared/lib/utils";
 type ClassOption = { readonly class?: string | undefined };
 
 type TableOptions = ClassOption & {
-  /** Classes for the scroll container around the table. */
   readonly containerClass?: string | undefined;
-  /**
-   * The id of the element that names the table, usually its caption. With
-   * it, the scroll container is a named, keyboard-focusable region, so
-   * keyboard users can scroll a table wider than its container.
-   */
   readonly labelledBy?: string | undefined;
 };
 
@@ -25,10 +19,6 @@ const regionAttrs = (labelledBy: string | undefined) => {
   } as const;
 };
 
-/**
- * A `<table>` inside one horizontally scrollable container. The returned
- * builder is the table: classes and children chain onto it.
- */
 export const Table = <M>(h: Html.H<M>, options: TableOptions = {}) =>
   h.table
     .attr("data-slot", "table")
@@ -68,7 +58,6 @@ export const TableRow = <M>(h: Html.H<M>, options: ClassOption = {}) =>
       ),
     );
 
-/** A column header cell. */
 export const TableHead = <M>(h: Html.H<M>, options: ClassOption = {}) =>
   h.th
     .attrs({ "data-slot": "table-head", scope: "col" })
@@ -82,17 +71,9 @@ export const TableHead = <M>(h: Html.H<M>, options: ClassOption = {}) =>
 const cellClass =
   "max-w-0 truncate p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0";
 
-/**
- * A data cell. Long text is truncated, so pass the full text as `title` to
- * keep it available on hover.
- */
 export const TableCell = <M>(h: Html.H<M>, options: ClassOption = {}) =>
   h.td.attr("data-slot", "table-cell").class(cn(cellClass, options.class));
 
-/**
- * The header cell of a row, such as its first column: it names the data
- * cells beside it for assistive technology.
- */
 export const TableRowHead = <M>(h: Html.H<M>, options: ClassOption = {}) =>
   h.th
     .attrs({ "data-slot": "table-row-head", scope: "row" })

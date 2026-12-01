@@ -1,14 +1,6 @@
 import { Context, Effect, Layer, Option, Ref, Schema } from "effect";
-import { LanguageModel, Tool, Toolkit } from "effect/ai";
+import { type AiError, LanguageModel, Tool, Toolkit } from "effect/ai";
 
-/**
- * The filter query the model asked for through `show_users` during the
- * prompt being processed, or `None` when it has not called the tool.
- *
- * The tool handler only records the request here. `processPrompt` returns it,
- * and the command center navigates, so the URL stays the only owner of the
- * active filter.
- */
 class RequestedFilter extends Context.Service<
   RequestedFilter,
   Ref.Ref<Option.Option<string>>
@@ -16,18 +8,6 @@ class RequestedFilter extends Context.Service<
   static readonly layer = Layer.effect(this, Ref.make(Option.none<string>()));
 }
 
-/**
- * Tool that Claude can call to navigate to the users list and apply a filter.
- *
- * Parameters:
- * - `filterQuery` — optional filter query string using the app's filter syntax:
- *     `field:value`, `AND` / `OR` boolean operators, and grouping with parens.
- *     Supported fields: `name`, `username`, `email`.
- *     Examples:
- *       `email:john@acme.com`
- *       `name:alice AND email:*@acme.com`
- *       `(name:alice OR name:bob)`
- */
 const ShowUsersTool = Tool.make("show_users", {
   description:
     "Navigate to the users list page and optionally filter the results. " +
@@ -76,22 +56,11 @@ If the user asks for something unrelated to users or navigation, still call show
 Always call the show_users tool — do not respond with plain text.`;
 
 interface CommandServiceInterface {
-  /**
-   * Sends the prompt to the model and resolves with the filter query it
-   * asked to show, or `None` when it did not call `show_users`.
-   */
   readonly processPrompt: (
     prompt: string,
-  ) => Effect.Effect<Option.Option<string>>;
+  ) => Effect.Effect<Option.Option<string>, AiError.AiError>;
 }
 
-/**
- * Service that turns a natural-language prompt from the command center into
- * a user filter query, by letting the model call the `show_users` tool.
- *
- * The service performs no navigation: the caller applies the returned filter
- * by navigating to the users page with it in the URL.
- */
 export class CommandService extends Context.Service<
   CommandService,
   CommandServiceInterface
@@ -101,6 +70,18 @@ export class CommandService extends Context.Service<
     Effect.gen(function* () {
       const toolkit = yield* CommandToolkit;
       const requested = yield* RequestedFilter;
+
+      const keepToolAnswer = Effect.fn("CommandService.keepToolAnswer")(
+        function* (error: AiError.AiError) {
+          const filter = yield* Ref.get(requested);
+
+          if (Option.isNone(filter)) return yield* error;
+
+          yield* Effect.logWarning(
+            "Ignored a failure after the tool call",
+          ).pipe(Effect.annotateLogs({ error: error.message }));
+        },
+      );
 
       const processPrompt = Effect.fn("CommandService.processPrompt")(
         function* (prompt: string) {
@@ -118,16 +99,8 @@ export class CommandService extends Context.Service<
             toolkit,
           }).pipe(
             Effect.asVoid,
-            // The tool handler runs before generateText resolves. If the
-            // library fails to decode the response metadata (a known
-            // @effect/ai-anthropic bug with the `caller.toolId` field), the
-            // requested filter was already recorded — log and ignore.
-            Effect.catchTag("AiError", (e) =>
-              Effect.logWarning(
-                `AiError suppressed (known @effect/ai-anthropic caller.toolId bug): ${e.message}`,
-              ),
-            ),
             Effect.provide(LanguageModelLive),
+            Effect.catchTag("AiError", (error) => keepToolAnswer(error)),
           );
 
           return yield* Ref.get(requested);

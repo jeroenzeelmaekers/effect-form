@@ -15,11 +15,6 @@
   font-display: swap;
 }
 
-/*
- * Dark styles apply when the user picked dark (`.dark` on `<html>`), or when
- * no explicit light choice was made and the OS prefers dark. The second
- * branch keeps dark mode working before (or without) JavaScript.
- */
 @custom-variant dark {
   &:is(.dark *) {
     @slot;
@@ -41,16 +36,6 @@
   }
 }
 
-/*
- * The tokens hold both schemes through `light-dark()`, which picks a value
- * from the used `color-scheme`. `light dark` follows the OS, and the
- * `.light` / `.dark` class the theme picker puts on `<html>` pins one, so the
- * colors, the native controls and the scrollbars all follow the same choice.
- *
- * Contrast (WCAG 2): primary/accent with their foreground ≥ 4.9:1 in both
- * schemes, `text-primary` on the background ≥ 5.2:1, and `--input` and
- * `--ring` ≥ 3:1 against the background and cards.
- */
 :root {
   color-scheme: light dark;
 
@@ -74,7 +59,6 @@
     oklch(0.98 0.016 73.684),
     oklch(0.147 0.004 49.25)
   );
-  /* Darkens on hover, so the foreground keeps its contrast. */
   --primary-hover: color-mix(in oklab, var(--primary), black 12%);
   --secondary: light-dark(
     oklch(0.967 0.001 286.375),
@@ -96,9 +80,7 @@
     oklch(0.704 0.191 22.216)
   );
   --border: light-dark(oklch(0.923 0.003 48.717), oklch(1 0 0 / 10%));
-  /* The boundary of form controls: ≥ 3:1 against the page and cards. */
   --input: light-dark(oklch(0.65 0.01 56.259), oklch(0.52 0.01 56.259));
-  /* The focus outline: ≥ 3:1 against the page and cards. */
   --ring: light-dark(oklch(0.553 0.013 58.071), oklch(0.709 0.01 56.259));
   --chart-1: oklch(0.837 0.128 66.29);
   --chart-2: oklch(0.705 0.213 47.604);
@@ -177,13 +159,9 @@
   html {
     @apply font-sans;
 
-    /* Scales the fallback font to Nunito Sans' x-height (484/1000 units) while
-       the web font loads, so the swap doesn't shift the layout. `from-font`
-       would measure the fallback itself until Nunito Sans arrives. */
     font-size-adjust: 0.484;
   }
 
-  /* Performance: defer rendering of off-screen table rows (Section 6.2) */
   [data-slot="table-row"] {
     content-visibility: auto;
     contain-intrinsic-size: 0 40px;

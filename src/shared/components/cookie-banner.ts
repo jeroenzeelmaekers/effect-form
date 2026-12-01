@@ -18,7 +18,6 @@ export const CookieBannerMessage = UiSchema.TaggedEnum({
   ClickedDecline: {},
 });
 
-/** Reads whether the user already answered the banner on an earlier visit. */
 export class ReadConsent extends Command.Service<ReadConsent>()(
   "analytics/ReadConsent",
   { success: CookieBannerMessage },
@@ -35,7 +34,6 @@ export class ReadConsent extends Command.Service<ReadConsent>()(
   );
 }
 
-/** Stores the user's answer. Capturing only starts after an accept. */
 export class AnswerConsent extends Command.Service<AnswerConsent>()(
   "analytics/AnswerConsent",
   { args: { granted: Schema.Boolean } },
@@ -55,17 +53,8 @@ export class AnswerConsent extends Command.Service<AnswerConsent>()(
 
 const TITLE_ID = "cookie-banner-title";
 
-/**
- * Asks for consent to analytics cookies until the user answers.
- *
- * Nothing shows until the stored answer is known, so a returning visitor
- * never sees the banner flash. It is a non-modal region, not a dialog: the
- * page stays usable and focus stays where it is, so it never interrupts a
- * keyboard or screen reader user on page load.
- */
 export const CookieBannerNoDeps = Html.component({
   name: "CookieBanner",
-  // `null` until the stored answer was read.
   model: Schema.Struct({ consent: Schema.NullOr(Consent) }),
   message: CookieBannerMessage,
   restore: false,

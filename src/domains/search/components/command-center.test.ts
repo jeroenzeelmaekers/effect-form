@@ -10,7 +10,6 @@ import {
   ProcessPrompt,
 } from "./command-center";
 
-/** An open palette with a prompt typed in. */
 const prompted = Effect.map(Story.make(CommandCenterNoDeps, {}), (story) =>
   story
     .send(CommandCenterMessage.RequestedOpen())

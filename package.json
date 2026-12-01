@@ -14,6 +14,8 @@
     "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c8278e18ceea2ef0aa153d1b78fb69a8694a",
     "@effect/ui-kit": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-kit@9a74c8278e18ceea2ef0aa153d1b78fb69a8694a",
     "@tailwindcss/vite": "^4.3.5",
+    "@ui-sdk/core": "0.1.0-beta.23",
+    "@ui-sdk/web": "0.1.0-beta.23",
     "class-variance-authority": "^0.7.1",
     "effect": "4.1.7",
     "lucide": "^1.84.0",

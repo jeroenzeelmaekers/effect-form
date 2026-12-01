@@ -17,7 +17,6 @@ const banner = HtmlLocator.role("region", {
 
 const button = (name: string) => HtmlLocator.role("button", { name });
 
-/** A banner that has read `pending` and is asking the user. */
 const asking = Effect.map(HtmlScene.make(CookieBannerNoDeps, {}), (scene) =>
   scene.resolve(
     ReadConsent,

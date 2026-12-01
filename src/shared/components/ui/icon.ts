@@ -3,14 +3,6 @@ import type { IconNode } from "lucide";
 
 import { cn } from "@/shared/lib/utils";
 
-/**
- * Draws a `lucide` icon as an inline SVG. Icons are decorative by default
- * (`aria-hidden`): name the control that holds one instead.
- *
- * @example
- * import { X } from "lucide";
- * Icon(h, X, { class: "size-3.5" })
- */
 export const Icon = <M>(
   h: Html.H<M>,
   icon: IconNode,

@@ -45,17 +45,11 @@ export type ButtonOptions = VariantProps<typeof buttonVariants> & {
   readonly class?: string | undefined;
 };
 
-/**
- * A styled `<button type="button">`. Returns the builder, so handlers,
- * attributes and children chain on it:
- * `Button(h, { variant: "ghost" }).on("click", message).children("Save")`.
- */
 export const Button = <M>(h: Html.H<M>, options: ButtonOptions = {}) =>
   h.button
     .attrs({ type: "button", "data-slot": "button" })
     .class(buttonClass(options));
 
-/** The classes of a {@link Button}, for another element drawn as one. */
 export const buttonClass = ({
   class: className,
   size = "default",

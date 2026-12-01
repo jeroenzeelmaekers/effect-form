@@ -52,11 +52,6 @@ import { cn, trueAttribute } from "@/shared/lib/utils";
 
 const Rule = Validation.Rule;
 
-/**
- * The form's rules. Each field reuses its `UserForm` Schema, so the rules
- * and the payload the API receives can't drift apart. A field shows its
- * result once it was edited and left, or once a submit was tried.
- */
 export const UserFormValidation = Validation.make(
   {
     name: {
@@ -90,7 +85,6 @@ type FormState = typeof UserFormValidation.State.Type;
 
 type FieldName = keyof FormState["values"];
 
-/** The fields in the order they're drawn, for focusing the first invalid. */
 const fieldOrder: ReadonlyArray<FieldName> = [
   "name",
   "username",
@@ -98,7 +92,6 @@ const fieldOrder: ReadonlyArray<FieldName> = [
   "language",
 ];
 
-/** The `id` of each field's control. */
 const fieldIds: Record<FieldName, string> = {
   name: "name",
   username: "username",
@@ -110,7 +103,6 @@ const errorId = (name: FieldName) => `${fieldIds[name]}-error`;
 
 const emailHintId = "email-hint";
 
-/** The controls a failed submit can move focus to. */
 const fieldRefs = {
   name: Html.ref("CreateUserForm.name", "input"),
   username: Html.ref("CreateUserForm.username", "input"),
@@ -137,7 +129,6 @@ export const UserFormMessage = UiSchema.TaggedEnum({
 });
 
 const createTempUser = (formValues: UserForm): User => ({
-  // A negative id marks the row as optimistic until the server answers.
   // oxlint-disable-next-line effecttsgo/global-date
   id: Schema.decodeSync(UserId)(-Date.now()),
   name: formValues.name,
@@ -146,14 +137,6 @@ const createTempUser = (formValues: UserForm): User => ({
   language: formValues.language,
 });
 
-/**
- * Creates a user through the API.
- *
- * While the request is in flight a temporary user is patched into the
- * {@link ListUsers} cache, so the list shows it at once. The patch is dropped
- * when the run ends, and the list refetches because the run invalidates
- * `UsersTag`.
- */
 export class CreateUser extends Command.Service<CreateUser>()(
   "users/CreateUser",
   {
@@ -180,7 +163,6 @@ export class CreateUser extends Command.Service<CreateUser>()(
   );
 }
 
-/** Whether a field is showing a validation error. */
 const isInvalid = Predicate.isTagged("Invalid");
 
 const emptyForm = () =>
@@ -192,17 +174,11 @@ const isDirty = (form: FormState) =>
 const showsError = (form: FormState, name: FieldName) =>
   isInvalid(UserFormValidation.validate(form).fields[name]);
 
-/** Hides a field's result until it is left again. */
 const untouch = (form: FormState, name: FieldName): FormState => ({
   ...form,
   touched: form.touched.filter((touched) => touched !== name),
 });
 
-/**
- * Records an edit. A field that shows an error re-validates as the user
- * types, so the error clears or changes at once. Any other field waits for
- * the next blur, so typing never raises a new error mid-word.
- */
 const changeField = <K extends FieldName>(
   form: FormState,
   name: K,
@@ -215,18 +191,12 @@ const changeField = <K extends FieldName>(
   return untouch(changed, name);
 };
 
-/** Leaving a field shows its result, once the user has edited it. */
 const blurField = (form: FormState, name: FieldName) => {
   if (!form.edited.includes(name)) return form;
 
   return UserFormValidation.blur(form, name);
 };
 
-/**
- * A tried submit shows every field's result. It leaves each field touched
- * rather than recording `submit`, so editing a field afterwards follows the
- * same rules as before the submit.
- */
 const touchAll = (form: FormState) =>
   fieldOrder.reduce(
     (state, name) => UserFormValidation.blur(state, name),
@@ -250,7 +220,6 @@ const statusClasses: Record<SubmitStatus, string> = {
   error: "text-destructive",
 };
 
-/** Joins the ids for `aria-describedby`, or leaves it out when there are none. */
 const describedBy = (ids: ReadonlyArray<string | false>) => {
   const present = ids.filter(Predicate.isString);
 
@@ -259,10 +228,6 @@ const describedBy = (ids: ReadonlyArray<string | false>) => {
   return present.join(" ");
 };
 
-/**
- * Asks the browser to confirm leaving the page. It reports nothing: the
- * listener only lives while the Subscription is listed.
- */
 const warnBeforeUnload = Stream.callback<never>(() =>
   Effect.acquireRelease(
     Effect.sync(() => {
@@ -285,7 +250,6 @@ const UserFormDef = Html.component({
   }),
   message: UserFormMessage,
   queries: { users: { query: ListUsers, args: () => ({}) } },
-  // Popups and the submit status belong to one visit; the typed values stay.
   restore: (model) => ({
     ...model,
     status: "idle" as const,
@@ -298,7 +262,6 @@ const submittedForm = UserFormDef.update("SubmittedForm", ($) => {
   const { fields, value } = UserFormValidation.validate(form);
 
   return Option.match(value, {
-    // Screen readers announce a field's error when focus reaches it.
     onNone: () => {
       const firstInvalid = fieldOrder.find((name) => isInvalid(fields[name]));
 
@@ -306,7 +269,6 @@ const submittedForm = UserFormDef.update("SubmittedForm", ($) => {
 
       return $.evolve({ form }).run(focusField(firstInvalid));
     },
-    // The list shows the new user at once, so the form is free for the next.
     onSome: (values) =>
       $.evolve({ form: emptyForm(), status: "pending" }).run(
         CreateUser.make(values),
@@ -318,7 +280,6 @@ const userFormView = UserFormDef.view((h, model) => {
   const { fields } = UserFormValidation.validate(model.form);
   const usersResult = h.queries.users;
 
-  // Submissions make no sense while the list they add to is unavailable.
   const isDisabled =
     AsyncResult.isFailure(usersResult) ||
     AsyncResult.isWaiting(usersResult) ||
@@ -330,8 +291,6 @@ const userFormView = UserFormDef.view((h, model) => {
     return undefined;
   };
 
-  // The error is listed only while it shows: a description is read even
-  // when its element is hidden.
   const describedByFor = (name: FieldName, hintId?: string) =>
     describedBy([hintId ?? false, isInvalid(fields[name]) && errorId(name)]);
 
@@ -437,7 +396,6 @@ const userFormView = UserFormDef.view((h, model) => {
                 ),
                 Field(h, { invalid: isInvalid(fields.email) }).children(
                   label("email", "Email "),
-                  // Above the input, so autofill popups don't cover it.
                   FieldDescription(h, { id: emailHintId }).children(
                     "We'll use this to send you notifications",
                   ),
@@ -549,7 +507,6 @@ const userFormView = UserFormDef.view((h, model) => {
                 }),
               ),
               CardFooter(h, { class: "flex-col gap-2" }).children(
-                // Always in the page, so a change of its text is announced.
                 h.p
                   .attrs({
                     role: "status",
@@ -568,24 +525,6 @@ const userFormView = UserFormDef.view((h, model) => {
     );
 });
 
-/**
- * Form for creating a new user with optimistic UI updates.
- *
- * Submitting the form immediately shows a temporary user in the list (see
- * {@link CreateUser}) while the POST request is in flight. Once the server
- * responds the temporary entry is replaced with real data on success, or
- * rolled back on failure, and a status message shows for three seconds.
- *
- * The entire fieldset is disabled while the user list is loading or in an
- * error state — preventing submissions when the backing data is unavailable.
- *
- * Validation runs through {@link UserFormValidation}: a field shows its
- * error once it was edited and left, or once a submit was tried. While it
- * shows an error it re-validates on every change; a failed submit moves
- * focus to the first invalid field.
- *
- * A `beforeunload` warning is shown while the form has unsaved changes.
- */
 export const CreateUserFormNoDeps = UserFormDef.make({
   init: () => ({
     form: emptyForm(),
@@ -599,7 +538,6 @@ export const CreateUserFormNoDeps = UserFormDef.make({
       $.evolve({ form: (form) => blurField(form, name) }),
     RequestedOpenLanguage: ($) => $.evolve({ languageOpen: true }),
     RequestedCloseLanguage: ($) => $.evolve({ languageOpen: false }),
-    // Picking commits the value, as leaving a text field does.
     PickedLanguage: ($, { language }) =>
       $.evolve({
         languageOpen: false,
@@ -615,7 +553,6 @@ export const CreateUserFormNoDeps = UserFormDef.make({
     CompletedWaitBeforeIdle: ($) => $.evolve({ status: "idle" }),
   },
   subscriptions: ({ model }) => [
-    // The outcome message clears itself after three seconds.
     (model.status === "success" || model.status === "error") &&
       Subscription.make("status", model.status, () =>
         Stream.fromEffect(

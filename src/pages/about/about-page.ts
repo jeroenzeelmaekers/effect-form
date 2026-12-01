@@ -2,7 +2,6 @@ import { Head } from "@effect/ui";
 import { Html, HtmlHead } from "@effect/ui/html";
 import { Schema } from "effect";
 
-/** The about route (`/about`). */
 export const AboutPage = Html.component({
   name: "AboutPage",
   model: Schema.Struct({}),

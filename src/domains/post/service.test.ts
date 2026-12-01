@@ -1,16 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from "@effect/vitest";
-import { Cause, Duration, Effect, Exit, Fiber, Layer } from "effect";
+import { describe, expect, it } from "@effect/vitest";
+import { Effect, Fiber, Layer } from "effect";
 import { TestClock } from "effect/testing";
 
 import { PostService } from "@/domains/post/service";
 import { NetworkError, ValidationError } from "@/shared/api/errors";
-import { createMockApiClient, createMockResponse } from "@/test/mock-client";
+import {
+  createMockApiClient,
+  createMockResponse,
+  type MockHandler,
+} from "@/test/mock-client";
 
-beforeEach(() => {
-  vi.spyOn(Math, "random").mockReturnValue(0.5);
-});
-
-const createTestLayer = (handler: Parameters<typeof createMockApiClient>[0]) =>
+const createTestLayer = (handler: MockHandler) =>
   PostService.layer.pipe(Layer.provide(createMockApiClient(handler)));
 
 const mockPosts = [
@@ -30,17 +30,11 @@ const mockPosts = [
 
 describe("PostService", () => {
   describe("Get posts", () => {
-    it.effect("should return posts on successful response", () =>
+    it.effect("returns the decoded posts", () =>
       Effect.gen(function* () {
-        const postService = yield* PostService;
+        const service = yield* PostService;
 
-        const fiber = yield* postService.getPosts.pipe(Effect.forkChild);
-
-        // Fast-forward through the 2 second sleep
-        yield* TestClock.adjust(Duration.seconds(2));
-
-        const result = yield* Fiber.join(fiber);
-        expect(result).toEqual(mockPosts);
+        expect(yield* service.getPosts).toEqual(mockPosts);
       }).pipe(
         Effect.provide(
           createTestLayer(() =>
@@ -50,25 +44,13 @@ describe("PostService", () => {
       ),
     );
 
-    it.effect("should fail with ValidationError on invalid response body", () =>
+    it.effect("fails with ValidationError on an invalid body", () =>
       Effect.gen(function* () {
-        const postService = yield* PostService;
-        const fiber = yield* postService.getPosts.pipe(Effect.forkChild);
+        const service = yield* PostService;
 
-        yield* TestClock.adjust(Duration.seconds(2));
+        const error = yield* Effect.flip(service.getPosts);
 
-        const exit = yield* Fiber.join(fiber).pipe(Effect.exit);
-
-        expect(Exit.isFailure(exit)).toBe(true);
-
-        if (Exit.isFailure(exit)) {
-          const failReason = exit.cause.reasons.find(Cause.isFailReason);
-          expect(failReason).toBeDefined();
-
-          if (failReason && Cause.isFailReason(failReason)) {
-            expect(failReason.error).toBeInstanceOf(ValidationError);
-          }
-        }
+        expect(error).toBeInstanceOf(ValidationError);
       }).pipe(
         Effect.provide(
           createTestLayer(() =>
@@ -78,31 +60,23 @@ describe("PostService", () => {
       ),
     );
 
-    it.effect("should fail with NetworkError on request timeout", () =>
+    it.effect("fails with NetworkError when the request times out", () =>
       Effect.gen(function* () {
-        const postService = yield* PostService;
-        const fiber = yield* postService.getPosts.pipe(Effect.forkChild);
+        const service = yield* PostService;
 
-        // Fast-forward past the 10 second timeout
-        yield* TestClock.adjust(Duration.seconds(15));
+        const fiber = yield* service.getPosts.pipe(
+          Effect.flip,
+          Effect.forkChild,
+        );
 
-        const exit = yield* Fiber.join(fiber).pipe(Effect.exit);
+        yield* TestClock.adjust("15 seconds");
 
-        expect(Exit.isFailure(exit)).toBe(true);
-
-        if (Exit.isFailure(exit)) {
-          const failReason = exit.cause.reasons.find(Cause.isFailReason);
-          expect(failReason).toBeDefined();
-
-          if (failReason && Cause.isFailReason(failReason)) {
-            expect(failReason.error).toBeInstanceOf(NetworkError);
-          }
-        }
+        expect(yield* Fiber.join(fiber)).toBeInstanceOf(NetworkError);
       }).pipe(
         Effect.provide(
           createTestLayer(() =>
             Effect.sleep("15 seconds").pipe(
-              Effect.map(() => createMockResponse(200, [])),
+              Effect.as(createMockResponse(200, [])),
             ),
           ),
         ),

@@ -1,12 +1,6 @@
 import type { View } from "@effect/ui";
 import type { Html } from "@effect/ui/html";
 
-/**
- * An error block: a title, a description and a row of actions.
- *
- * `description` and `actions` are the caller's markup, so links and buttons
- * in them send the caller's messages.
- */
 export const ErrorBlock = <
   M,
   D extends View.Children<M>,

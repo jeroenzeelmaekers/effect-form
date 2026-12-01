@@ -3,12 +3,6 @@ import { Effect, Layer } from "effect";
 
 import { DebugService, DebugSettings } from "@/domains/debug/service";
 
-/**
- * Reads the debug settings persisted in `localStorage`.
- *
- * Changing a setting reloads the page, so the result never goes stale within
- * one visit.
- */
 export class GetDebugSettings extends Query.Service<GetDebugSettings>()(
   "debug/GetDebugSettings",
   { success: DebugSettings, staleTime: "Infinity" },

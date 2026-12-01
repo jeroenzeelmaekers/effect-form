@@ -1,89 +1,90 @@
-import { beforeEach, describe, expect, it, vi } from "@effect/vitest";
-import { Cause, Duration, Effect, Exit, Fiber, Layer } from "effect";
+import { describe, expect, it } from "@effect/vitest";
+import { Effect, Fiber, Layer, Ref } from "effect";
 import { TestClock } from "effect/testing";
 
 import { UserService } from "@/domains/user/service";
-import { NetworkError, ValidationError } from "@/shared/api/errors";
-import { createMockApiClient, createMockResponse } from "@/test/mock-client";
+import {
+  NetworkError,
+  NotFoundError,
+  ValidationError,
+} from "@/shared/api/errors";
+import {
+  createMockApiClient,
+  createMockResponse,
+  type MockHandler,
+} from "@/test/mock-client";
 
-// Mock Math.random to always return success (>= 0.45 skips all simulated errors)
-beforeEach(() => {
-  vi.spyOn(Math, "random").mockReturnValue(0.5);
-});
-
-const createTestLayer = (handler: Parameters<typeof createMockApiClient>[0]) =>
+const createTestLayer = (handler: MockHandler) =>
   UserService.layer.pipe(Layer.provide(createMockApiClient(handler)));
+
+const john = {
+  id: 1,
+  name: "John Doe",
+  username: "johndoe",
+  email: "john@example.com",
+};
+
+const jane = {
+  id: 2,
+  name: "Jane Doe",
+  username: "janedoe",
+  email: "jane@example.com",
+};
+
+const validFormData = {
+  name: "Test User",
+  username: "testuser",
+  email: "test@example.com",
+  language: "en",
+};
 
 describe("UserService", () => {
   describe("Get users", () => {
-    it.effect("should return users on successful response", () =>
+    it.effect("returns the decoded users", () =>
       Effect.gen(function* () {
         const service = yield* UserService;
-        const fiber = yield* service.getUsers.pipe(Effect.forkChild);
 
-        // Fast-forward through the 3 second sleep
-        yield* TestClock.adjust(Duration.seconds(3));
-
-        const result = yield* Fiber.join(fiber);
-        expect(result).toEqual([
-          {
-            id: 1,
-            name: "John Doe",
-            username: "johndoe",
-            email: "john@example.com",
-          },
-          {
-            id: 2,
-            name: "Jane Doe",
-            username: "janedoe",
-            email: "jane@example.com",
-          },
-        ]);
+        expect(yield* service.getUsers).toEqual([john, jane]);
       }).pipe(
         Effect.provide(
           createTestLayer(() =>
-            Effect.succeed(
-              createMockResponse(200, [
-                {
-                  id: 1,
-                  name: "John Doe",
-                  username: "johndoe",
-                  email: "john@example.com",
-                },
-                {
-                  id: 2,
-                  name: "Jane Doe",
-                  username: "janedoe",
-                  email: "jane@example.com",
-                },
-              ]),
-            ),
+            Effect.succeed(createMockResponse(200, [john, jane])),
           ),
         ),
       ),
     );
 
-    it.effect("should fail with ValidationError on invalid response body", () =>
+    it.effect("sends GET /users to the configured base URL", () =>
+      Effect.gen(function* () {
+        const urls = yield* Ref.make<ReadonlyArray<string>>([]);
+
+        yield* Effect.gen(function* () {
+          const service = yield* UserService;
+
+          yield* service.getUsers;
+        }).pipe(
+          Effect.provide(
+            createTestLayer((request) =>
+              Ref.update(urls, (all) => [
+                ...all,
+                `${request.method} ${request.url}`,
+              ]).pipe(Effect.as(createMockResponse(200, []))),
+            ),
+          ),
+        );
+
+        expect(yield* Ref.get(urls)).toEqual(["GET http://test/users"]);
+      }),
+    );
+
+    it.effect("fails with ValidationError on an invalid body", () =>
       Effect.gen(function* () {
         const service = yield* UserService;
-        const fiber = yield* service.getUsers.pipe(Effect.forkChild);
 
-        // Fast-forward through the 3 second sleep
-        yield* TestClock.adjust(Duration.seconds(3));
+        const error = yield* Effect.flip(service.getUsers);
 
-        const exit = yield* Fiber.join(fiber).pipe(Effect.exit);
-
-        expect(Exit.isFailure(exit)).toBe(true);
-
-        if (Exit.isFailure(exit)) {
-          const cause = exit.cause;
-          const failReason = cause.reasons.find(Cause.isFailReason);
-          expect(failReason).toBeDefined();
-
-          if (failReason && Cause.isFailReason(failReason)) {
-            expect(failReason.error).toBeInstanceOf(ValidationError);
-          }
-        }
+        expect(error).toBeInstanceOf(ValidationError);
+        expect(error).toHaveProperty("cause");
       }).pipe(
         Effect.provide(
           createTestLayer(() =>
@@ -93,33 +94,46 @@ describe("UserService", () => {
       ),
     );
 
-    it.effect("should fail with NetworkError on request timeout", () =>
+    it.effect("fails with NotFoundError on a 404", () =>
       Effect.gen(function* () {
         const service = yield* UserService;
-        const fiber = yield* service.getUsers.pipe(Effect.forkChild);
 
-        // Fast-forward past the 10 second timeout
-        yield* TestClock.adjust(Duration.seconds(15));
+        const error = yield* Effect.flip(service.getUsers);
 
-        const exit = yield* Fiber.join(fiber).pipe(Effect.exit);
-
-        expect(Exit.isFailure(exit)).toBe(true);
-
-        if (Exit.isFailure(exit)) {
-          const cause = exit.cause;
-          const failReason = cause.reasons.find(Cause.isFailReason);
-          expect(failReason).toBeDefined();
-
-          if (failReason && Cause.isFailReason(failReason)) {
-            expect(failReason.error).toBeInstanceOf(NetworkError);
-          }
-        }
+        expect(error).toBeInstanceOf(NotFoundError);
+        expect(error).toMatchObject({ detail: "No users" });
       }).pipe(
         Effect.provide(
           createTestLayer(() =>
-            // Simulate a slow response that exceeds the 10 second timeout
+            Effect.succeed(
+              createMockResponse(404, {
+                type: "about:blank",
+                status: 404,
+                detail: "No users",
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    it.effect("fails with NetworkError when the request times out", () =>
+      Effect.gen(function* () {
+        const service = yield* UserService;
+
+        const fiber = yield* service.getUsers.pipe(
+          Effect.flip,
+          Effect.forkChild,
+        );
+
+        yield* TestClock.adjust("15 seconds");
+
+        expect(yield* Fiber.join(fiber)).toBeInstanceOf(NetworkError);
+      }).pipe(
+        Effect.provide(
+          createTestLayer(() =>
             Effect.sleep("15 seconds").pipe(
-              Effect.map(() => createMockResponse(200, [])),
+              Effect.as(createMockResponse(200, [])),
             ),
           ),
         ),
@@ -128,73 +142,31 @@ describe("UserService", () => {
   });
 
   describe("Create user", () => {
-    const validFormData = {
-      name: "Test User",
-      username: "testuser",
-      email: "test@example.com",
-      language: "en",
-    };
-
-    it.effect("should create user on successful response", () =>
+    it.effect("returns the created user", () =>
       Effect.gen(function* () {
         const service = yield* UserService;
 
-        const fiber = yield* service
-          .createUser(validFormData)
-          .pipe(Effect.forkChild);
+        const user = yield* service.createUser(validFormData);
 
-        // Fast-forward through the 5 second sleep
-        yield* TestClock.adjust(Duration.seconds(5));
-
-        const result = yield* Fiber.join(fiber);
-        expect(result).toEqual({
-          id: 1,
-          name: "Test User",
-          username: "testuser",
-          email: "test@example.com",
-          language: "en",
-        });
+        expect(user).toEqual({ id: 1, ...validFormData });
       }).pipe(
         Effect.provide(
           createTestLayer(() =>
             Effect.succeed(
-              createMockResponse(201, {
-                id: 1,
-                name: "Test User",
-                username: "testuser",
-                email: "test@example.com",
-                language: "en",
-              }),
+              createMockResponse(201, { id: 1, ...validFormData }),
             ),
           ),
         ),
       ),
     );
 
-    it.effect("should fail with ValidationError on invalid response body", () =>
+    it.effect("fails with ValidationError on an invalid body", () =>
       Effect.gen(function* () {
         const service = yield* UserService;
 
-        const fiber = yield* service
-          .createUser(validFormData)
-          .pipe(Effect.forkChild);
+        const error = yield* Effect.flip(service.createUser(validFormData));
 
-        // Fast-forward through the 5 second sleep
-        yield* TestClock.adjust(Duration.seconds(5));
-
-        const exit = yield* Fiber.join(fiber).pipe(Effect.exit);
-
-        expect(Exit.isFailure(exit)).toBe(true);
-
-        if (Exit.isFailure(exit)) {
-          const cause = exit.cause;
-          const failReason = cause.reasons.find(Cause.isFailReason);
-          expect(failReason).toBeDefined();
-
-          if (failReason && Cause.isFailReason(failReason)) {
-            expect(failReason.error).toBeInstanceOf(ValidationError);
-          }
-        }
+        expect(error).toBeInstanceOf(ValidationError);
       }).pipe(
         Effect.provide(
           createTestLayer(() =>
@@ -204,35 +176,22 @@ describe("UserService", () => {
       ),
     );
 
-    it.effect("should fail with NetworkError on request timeout", () =>
+    it.effect("fails with NetworkError when the request times out", () =>
       Effect.gen(function* () {
         const service = yield* UserService;
 
         const fiber = yield* service
           .createUser(validFormData)
-          .pipe(Effect.forkChild);
+          .pipe(Effect.flip, Effect.forkChild);
 
-        // Fast-forward past the 15 second timeout
-        yield* TestClock.adjust(Duration.seconds(20));
+        yield* TestClock.adjust("20 seconds");
 
-        const exit = yield* Fiber.join(fiber).pipe(Effect.exit);
-
-        expect(Exit.isFailure(exit)).toBe(true);
-
-        if (Exit.isFailure(exit)) {
-          const cause = exit.cause;
-          const failReason = cause.reasons.find(Cause.isFailReason);
-          expect(failReason).toBeDefined();
-
-          if (failReason && Cause.isFailReason(failReason)) {
-            expect(failReason.error).toBeInstanceOf(NetworkError);
-          }
-        }
+        expect(yield* Fiber.join(fiber)).toBeInstanceOf(NetworkError);
       }).pipe(
         Effect.provide(
           createTestLayer(() =>
             Effect.sleep("20 seconds").pipe(
-              Effect.map(() => createMockResponse(201, {})),
+              Effect.as(createMockResponse(201, {})),
             ),
           ),
         ),

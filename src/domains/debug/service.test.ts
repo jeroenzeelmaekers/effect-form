@@ -1,4 +1,3 @@
-import { Effect } from "effect";
 import {
   afterEach,
   beforeEach,
@@ -6,11 +5,10 @@ import {
   expect,
   it,
   vi,
-} from "vite-plus/test";
+} from "@effect/vitest";
+import { Effect } from "effect";
 
 import { DebugService, getDebugSettingsSync } from "./service";
-
-// ---- localStorage mock ----
 
 const storage: Record<string, string> = {};
 
@@ -42,8 +40,6 @@ afterEach(() => {
   Object.keys(storage).forEach((k) => delete storage[k]);
 });
 
-// ---- DebugSettings schema ----
-
 describe("DebugSettings schema", () => {
   it("should decode valid settings", () => {
     const settings = { simulationEnabled: true, otelEnabled: false };
@@ -53,8 +49,6 @@ describe("DebugSettings schema", () => {
     });
   });
 });
-
-// ---- getDebugSettingsSync ----
 
 describe("getDebugSettingsSync", () => {
   it("should return false defaults when localStorage is empty", () => {
@@ -103,96 +97,54 @@ describe("getDebugSettingsSync", () => {
   });
 });
 
-// ---- DebugService ----
-
 describe("DebugService", () => {
-  const run = <A>(effect: Effect.Effect<A, never, DebugService>) =>
-    Effect.runPromise(effect.pipe(Effect.provide(DebugService.layer)));
+  const withService = <A>(
+    use: (service: DebugService["Service"]) => Effect.Effect<A>,
+  ) =>
+    DebugService.pipe(Effect.flatMap(use), Effect.provide(DebugService.layer));
 
   describe("get", () => {
-    it("should return default settings when localStorage is empty", async () => {
-      const settings = await run(
-        Effect.gen(function* () {
-          const service = yield* DebugService;
+    it.effect("returns default settings when localStorage is empty", () =>
+      Effect.gen(function* () {
+        const settings = yield* withService((service) => service.get);
 
-          return yield* service.get;
-        }),
-      );
+        expect(settings).toEqual({
+          simulationEnabled: false,
+          otelEnabled: false,
+          flagsForced: false,
+        });
+      }),
+    );
 
-      expect(settings).toEqual({
-        simulationEnabled: false,
-        otelEnabled: false,
-        flagsForced: false,
-      });
-    });
+    it.effect("reflects values stored in localStorage", () =>
+      Effect.gen(function* () {
+        localStorage.setItem("debug:simulation:v1", "true");
+        localStorage.setItem("debug:otel:v1", "true");
 
-    it("should reflect values stored in localStorage", async () => {
-      localStorage.setItem("debug:simulation:v1", "true");
-      localStorage.setItem("debug:otel:v1", "true");
+        const settings = yield* withService((service) => service.get);
 
-      const settings = await run(
-        Effect.gen(function* () {
-          const service = yield* DebugService;
-
-          return yield* service.get;
-        }),
-      );
-
-      expect(settings).toEqual({
-        simulationEnabled: true,
-        otelEnabled: true,
-        flagsForced: false,
-      });
-    });
+        expect(settings).toEqual({
+          simulationEnabled: true,
+          otelEnabled: true,
+          flagsForced: false,
+        });
+      }),
+    );
   });
 
-  describe("setSimulationEnabled", () => {
-    it("should write the value to localStorage and reload", async () => {
-      await run(
-        Effect.gen(function* () {
-          const service = yield* DebugService;
-          yield* service.setSimulationEnabled(true);
-        }),
-      );
-      expect(localStorage.getItem("debug:simulation:v1")).toBe("true");
-      expect(reload).toHaveBeenCalledOnce();
-    });
+  describe("setters", () => {
+    it.effect.each([
+      ["setSimulationEnabled", "debug:simulation:v1", true],
+      ["setSimulationEnabled", "debug:simulation:v1", false],
+      ["setOtelEnabled", "debug:otel:v1", true],
+      ["setFlagsForced", "debug:flags:v1", true],
+    ] as const)("%s stores %s as %s and reloads", ([setter, key, enabled]) =>
+      Effect.gen(function* () {
+        yield* withService((service) => service[setter](enabled));
 
-    it("should persist false and reload", async () => {
-      await run(
-        Effect.gen(function* () {
-          const service = yield* DebugService;
-          yield* service.setSimulationEnabled(false);
-        }),
-      );
-      expect(localStorage.getItem("debug:simulation:v1")).toBe("false");
-      expect(reload).toHaveBeenCalledOnce();
-    });
-  });
-
-  describe("setOtelEnabled", () => {
-    it("should write the value to localStorage and reload", async () => {
-      await run(
-        Effect.gen(function* () {
-          const service = yield* DebugService;
-          yield* service.setOtelEnabled(true);
-        }),
-      );
-      expect(localStorage.getItem("debug:otel:v1")).toBe("true");
-      expect(reload).toHaveBeenCalledOnce();
-    });
-  });
-
-  describe("setFlagsForced", () => {
-    it("should write the value to localStorage and reload", async () => {
-      await run(
-        Effect.gen(function* () {
-          const service = yield* DebugService;
-          yield* service.setFlagsForced(true);
-        }),
-      );
-      expect(localStorage.getItem("debug:flags:v1")).toBe("true");
-      expect(reload).toHaveBeenCalledOnce();
-    });
+        expect(localStorage.getItem(key)).toBe(String(enabled));
+        expect(reload).toHaveBeenCalledOnce();
+      }),
+    );
   });
 });

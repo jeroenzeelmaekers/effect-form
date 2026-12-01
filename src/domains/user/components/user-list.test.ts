@@ -10,8 +10,9 @@ import {
   NotFoundError,
   ValidationError,
 } from "@/shared/api/errors";
+import { PaginationElement } from "@/shared/components/ui/pagination";
 
-import { RefetchUsers, UserListNoDeps } from "./user-list";
+import { PAGE_SIZE, RefetchUsers, UserListNoDeps } from "./user-list";
 
 const alice: User = {
   id: Schema.decodeSync(UserId)(1),
@@ -198,6 +199,99 @@ describe("UserList", () => {
           .toHaveCount(1)
           .expect(HtmlLocator.role("button", { name: "Name" }))
           .toExist();
+      }),
+    );
+  });
+
+  describe("Paging", () => {
+    const user = (id: number): User => ({
+      id: Schema.decodeSync(UserId)(id),
+      name: `User ${String(id).padStart(2, "0")}`,
+      username: `user${id}`,
+      email: `user${id}@test.com`,
+    });
+
+    const twelveUsers = Array.from({ length: 12 }, (_, index) =>
+      user(index + 1),
+    );
+
+    const pagination = Locator.testId("pagination");
+
+    const choosePage = (page: number) => (s: Parameters<typeof firstRow>[0]) =>
+      s.fireElement(PaginationElement, pagination, "pagechange", {
+        value: page,
+      });
+
+    const firstRow = (s: {
+      readonly all: (locator: Locator.Locator) => ReadonlyArray<Locator.Node>;
+      readonly fireElement: HtmlScene.Steps<
+        typeof UserListNoDeps
+      >["fireElement"];
+    }) => Locator.textOf(s.all(rows)[0]!).slice(0, 7);
+
+    it.effect("shows one page of users at a time", () =>
+      Effect.gen(function* () {
+        const s = yield* makeScene();
+
+        s.loaded("users", twelveUsers)
+          .expect(rows)
+          .toHaveCount(PAGE_SIZE)
+          .expect(Locator.testId("pagination-page-1"))
+          .toHaveAttribute("aria-current", "page")
+          .expect(Locator.testId("pagination-previous"))
+          .toHaveAttribute("aria-disabled", "true")
+          .expect(Locator.testId("pagination-page-3"))
+          .toExist();
+      }),
+    );
+
+    it.effect("follows the page the element reports", () =>
+      Effect.gen(function* () {
+        const s = yield* makeScene();
+
+        s.loaded("users", twelveUsers);
+        choosePage(3)(s)
+          .expect(rows)
+          .toHaveCount(2)
+          .expect(Locator.testId("pagination-page-3"))
+          .toHaveAttribute("aria-current", "page")
+          .expect(Locator.testId("pagination-next"))
+          .toHaveAttribute("aria-disabled", "true");
+        assert.strictEqual(firstRow(s), "User 11");
+      }),
+    );
+
+    it.effect("goes back to the first page when the sort changes", () =>
+      Effect.gen(function* () {
+        const s = yield* makeScene();
+
+        s.loaded("users", twelveUsers);
+        choosePage(2)(s);
+        assert.strictEqual(firstRow(s), "User 06");
+
+        s.click(sortName);
+        assert.strictEqual(firstRow(s), "User 01");
+      }),
+    );
+
+    it.effect("hides the pagination when one page fits every user", () =>
+      Effect.gen(function* () {
+        const s = yield* makeScene();
+
+        s.loaded("users", [alice, bob]).expect(pagination).toBeAbsent();
+      }),
+    );
+
+    it.effect("shows the last page for a page past the end", () =>
+      Effect.gen(function* () {
+        const s = yield* makeScene();
+
+        s.loaded("users", twelveUsers);
+        choosePage(9)(s)
+          .expect(rows)
+          .toHaveCount(2)
+          .expect(Locator.testId("pagination-page-3"))
+          .toHaveAttribute("aria-current", "page");
       }),
     );
   });

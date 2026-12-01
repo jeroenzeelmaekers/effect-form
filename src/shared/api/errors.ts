@@ -1,4 +1,4 @@
-import { Effect, Option, Predicate, Schema } from "effect";
+import { Effect, Predicate, Schema, Struct } from "effect";
 import {
   HttpClientError,
   HttpClientResponse,
@@ -12,14 +12,6 @@ export const ProblemType = {
   validation: "https://api.example.com/problems/validation-error",
 } as const;
 
-/**
- * Tagged error class representing a network-level failure (connection errors,
- * timeouts, unexpected server errors not mapped to a more specific type).
- *
- * Fields:
- * - `traceId` — optional OpenTelemetry trace ID for correlation.
- * - `cause` — optional underlying defect that triggered the error.
- */
 export class NetworkError extends Schema.TaggedError<NetworkError>()(
   "NetworkError",
   {
@@ -28,13 +20,6 @@ export class NetworkError extends Schema.TaggedError<NetworkError>()(
   },
 ) {}
 
-/**
- * Tagged error class representing an HTTP 404 Not Found response.
- *
- * Fields:
- * - `traceId` — optional OpenTelemetry trace ID for correlation.
- * - `problemDetail` — optional RFC 9457 problem details decoded from the response body.
- */
 export class NotFoundError extends HttpApiError.Problem<NotFoundError>()(
   "NotFoundError",
   {
@@ -48,14 +33,6 @@ export class NotFoundError extends HttpApiError.Problem<NotFoundError>()(
   },
 ) {}
 
-/**
- * Tagged error class representing an HTTP 422 Unprocessable Entity response
- * or a local schema decode failure.
- *
- * Fields:
- * - `traceId` — optional OpenTelemetry trace ID for correlation.
- * - `problemDetail` — optional RFC 9457 problem details decoded from the response body.
- */
 export class ValidationError extends HttpApiError.Problem<ValidationError>()(
   "ValidationError",
   {
@@ -66,97 +43,23 @@ export class ValidationError extends HttpApiError.Problem<ValidationError>()(
   {
     traceId: Schema.optional(Schema.String),
     problemDetail: Schema.optional(ProblemDetails.Schema),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
-const notFoundErrorFromDetails = (
-  traceId: string | undefined,
-  detail: string | undefined,
-  instance: string | undefined,
+const problemMembers = (
   problemDetail: ProblemDetails.ProblemDetails | undefined,
 ) => {
-  if (detail === undefined) {
-    if (instance === undefined) {
-      return new NotFoundError({ traceId, problemDetail });
-    }
+  if (problemDetail === undefined) return {};
 
-    return new NotFoundError({ traceId, instance, problemDetail });
-  }
-
-  if (instance === undefined) {
-    return new NotFoundError({ traceId, detail, problemDetail });
-  }
-
-  return new NotFoundError({ traceId, detail, instance, problemDetail });
+  return Struct.pick(problemDetail, ["detail", "instance"]);
 };
 
-const validationErrorFromDetails = (
-  traceId: string | undefined,
-  detail: string | undefined,
-  instance: string | undefined,
-  problemDetail: ProblemDetails.ProblemDetails | undefined,
-) => {
-  if (detail === undefined) {
-    if (instance === undefined) {
-      return new ValidationError({ traceId, problemDetail });
-    }
+export const getCurrentTraceId = Effect.currentSpan.pipe(
+  Effect.map((span) => span.traceId),
+  Effect.orElseSucceed(() => undefined),
+);
 
-    return new ValidationError({ traceId, instance, problemDetail });
-  }
-
-  if (instance === undefined) {
-    return new ValidationError({ traceId, detail, problemDetail });
-  }
-
-  return new ValidationError({ traceId, detail, instance, problemDetail });
-};
-
-const decodeNotFoundProblem = (
-  problemDetail: ProblemDetails.ProblemDetails | undefined,
-) => {
-  if (problemDetail === undefined) return Effect.succeedNone;
-
-  return Schema.decodeUnknownEffect(NotFoundError)(problemDetail).pipe(
-    Effect.option,
-  );
-};
-
-const decodeValidationProblem = (
-  problemDetail: ProblemDetails.ProblemDetails | undefined,
-) => {
-  if (problemDetail === undefined) return Effect.succeedNone;
-
-  return Schema.decodeUnknownEffect(ValidationError)(problemDetail).pipe(
-    Effect.option,
-  );
-};
-
-/**
- * Effect that resolves to the trace ID of the current OpenTelemetry span, if any.
- *
- * Returns `undefined` when there is no active span (e.g. when OTel is disabled).
- *
- * @returns `string | undefined` — the current trace ID or `undefined`.
- */
-export const getCurrentTraceId = Effect.gen(function* () {
-  const span = yield* Effect.currentSpan.pipe(Effect.option);
-
-  if (Option.isSome(span)) return span.value.traceId;
-
-  return undefined;
-});
-
-/**
- * Annotates the current OpenTelemetry span with attributes derived from a
- * RFC 9457 `ProblemDetails` object.
- *
- * Attributes set: `error.type`, `error.title`, `error.status`, `error.detail`,
- * `error.instance`. Falls back to `"unknown"` or `0` for missing fields.
- *
- * @param problemDetail - The RFC 9457 problem details to extract attributes from.
- * @param statusCode - Optional HTTP status code used as fallback for `error.status`.
- * @returns An `Effect` that annotates the current span and resolves to `void`.
- */
 export const annotateSpanWithProblemDetail = (
   problemDetail: ProblemDetails.ProblemDetails,
   statusCode?: number,
@@ -169,96 +72,41 @@ export const annotateSpanWithProblemDetail = (
     "error.instance": problemDetail.instance ?? "unknown",
   });
 
-/**
- * Maps a `ResponseError` (from `effect/http`) to a typed domain error
- * by inspecting the HTTP status code.
- *
- * Also attempts to decode RFC 9457 Problem Details from the response body
- * and annotates the current span when one is found.
- *
- * Status code mapping:
- * - `404` → `NotFoundError`
- * - `422` → `ValidationError`
- * - anything else → `NetworkError`
- *
- * @param error - The `ResponseError` to handle.
- * @param traceId - Optional trace ID; falls back to `getCurrentTraceId` when omitted.
- * @returns An `Effect` that always fails with a typed domain error.
- */
-export function getResponseError(error: ResponseError, traceId?: string) {
-  return Effect.gen(function* () {
-    traceId = traceId ?? (yield* getCurrentTraceId);
+export const getResponseError = Effect.fn("getResponseError")(function* (
+  error: ResponseError,
+  traceId?: string,
+) {
+  const resolvedTraceId = traceId ?? (yield* getCurrentTraceId);
 
-    // extract problem detail from server error
-    const problemDetail = yield* HttpClientResponse.schemaBodyJson(
-      ProblemDetails.Schema,
-    )(error.response).pipe(Effect.orElseSucceed(() => undefined));
+  const problemDetail = yield* HttpClientResponse.schemaBodyJson(
+    ProblemDetails.Schema,
+  )(error.response).pipe(Effect.orElseSucceed(() => undefined));
 
-    // annotate span with problem detail
-    if (problemDetail !== undefined) {
-      yield* annotateSpanWithProblemDetail(
-        problemDetail,
-        error.response.status,
-      );
-    }
+  if (problemDetail !== undefined) {
+    yield* annotateSpanWithProblemDetail(problemDetail, error.response.status);
+  }
 
-    // map to specific error types based on status code,
-    // could also map on problem detail type
-    switch (error.response.status) {
-      case 404: {
-        const decoded = yield* decodeNotFoundProblem(problemDetail);
-        let detail = problemDetail?.detail;
-        let instance = problemDetail?.instance;
+  const fields = {
+    traceId: resolvedTraceId,
+    problemDetail,
+    ...problemMembers(problemDetail),
+  };
 
-        if (Option.isSome(decoded)) {
-          detail = decoded.value.detail;
-          instance = decoded.value.instance;
-        }
+  switch (error.response.status) {
+    case 404:
+      return yield* new NotFoundError(fields);
 
-        return yield* notFoundErrorFromDetails(
-          traceId,
-          detail,
-          instance,
-          problemDetail,
-        );
-      }
+    case 422:
+      return yield* new ValidationError(fields);
 
-      case 422: {
-        const decoded = yield* decodeValidationProblem(problemDetail);
-        let detail = problemDetail?.detail;
-        let instance = problemDetail?.instance;
+    default:
+      return yield* new NetworkError({
+        traceId: resolvedTraceId,
+        cause: error,
+      });
+  }
+});
 
-        if (Option.isSome(decoded)) {
-          detail = decoded.value.detail;
-          instance = decoded.value.instance;
-        }
-
-        return yield* validationErrorFromDetails(
-          traceId,
-          detail,
-          instance,
-          problemDetail,
-        );
-      }
-
-      default:
-        return yield* new NetworkError({ traceId });
-    }
-  });
-}
-
-/**
- * Catches `HttpClientError` and maps it to a typed domain error.
- * Use this with `Effect.catchTag("HttpClientError", catchHttpClientError(traceId))`.
- *
- * Handles the following `HttpClientError` reasons:
- * - `StatusCodeError` / `DecodeError` / `EmptyBodyError` — delegated to `getResponseError`.
- * - All other reasons (e.g. transport failures) — mapped to `NetworkError`.
- *
- * @param traceId - Optional trace ID to attach to the resulting error.
- * @returns A curried function that accepts an `HttpClientError` and returns an
- *   `Effect` that fails with `NetworkError | NotFoundError | ValidationError`.
- */
 export const catchHttpClientError =
   (traceId?: string) =>
   (
@@ -274,5 +122,5 @@ export const catchHttpClientError =
       return getResponseError(reason, traceId);
     }
 
-    return Effect.fail(new NetworkError({ traceId }));
+    return Effect.fail(new NetworkError({ traceId, cause: error }));
   };

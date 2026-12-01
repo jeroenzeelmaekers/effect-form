@@ -16,17 +16,6 @@ export const HomePageMessage = UiSchema.TaggedEnum({
   RequestedQueryFilter: { query: Schema.String },
 });
 
-/**
- * The home route (`/`).
- *
- * The active user filter lives in the route's `filter` search param, so the
- * page holds no copy of it: it passes the param down and writes every
- * requested change back to the URL.
- *
- * The create-user form only shows while the PostHog feature flag
- * `allow-user-creation` is enabled, so it can be toggled remotely without a
- * deploy. The user list is always shown.
- */
 export const HomePageNoDeps = Html.component({
   name: "HomePage",
   props: Schema.Struct({ route: HomeRoute }),
@@ -41,8 +30,6 @@ export const HomePageNoDeps = Html.component({
 }).make({
   init: () => ({}),
   update: {
-    // Replaces the history entry, so typing a filter doesn't fill the back
-    // button. The new route comes back as props, through the root.
     RequestedQueryFilter: ($, { query }) =>
       $.set($.model).run(
         Router.patchSearch(AppRoute, $.props.route, {
@@ -74,7 +61,6 @@ export const HomePageNoDeps = Html.component({
           canCreateUsers && CreateUserForm(h, {}),
           UserList(h, {
             props: { filter },
-            // Shown by the server render, which cannot reach the API.
             fallback: () =>
               h.section
                 .attr("aria-label", "Users")

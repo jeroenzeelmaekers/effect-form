@@ -36,14 +36,9 @@ export const AccountMenuMessage = UiSchema.TaggedEnum({
 });
 
 export const AccountMenuEvents = UiSchema.TaggedEnum({
-  /** Asks for the app's theme to become `theme`. */
   PickedTheme: { theme: Theme },
 });
 
-/**
- * Persists a debug flag and reloads the page, so the service Layers are
- * rebuilt with it.
- */
 export class SetDebugFlag extends Command.Service<SetDebugFlag>()(
   "debug/SetDebugFlag",
   { args: { flag: DebugFlag, enabled: Schema.Boolean } },
@@ -73,17 +68,12 @@ const isTheme = Schema.is(Theme);
 
 const isDebugFlag = Schema.is(DebugFlag);
 
-/** A pick in the theme submenu, ignored when it is not a theme. */
 const pickedTheme = (value: string) => {
   if (!isTheme(value)) return undefined;
 
   return AccountMenuMessage.PickedTheme({ theme: value });
 };
 
-/**
- * The debug toggles that only make sense in development: forcing feature
- * flags on is ignored by a production build.
- */
 const devDebugItems = (flagsForced: boolean, loaded: boolean) => {
   if (!import.meta.env.DEV) return [];
 
@@ -97,7 +87,6 @@ const devDebugItems = (flagsForced: boolean, loaded: boolean) => {
   ];
 };
 
-/** A toggle in the debug submenu, ignored when it is not a debug flag. */
 const toggledDebugFlag = (value: string, checked: boolean | undefined) => {
   if (!isDebugFlag(value)) return undefined;
 
@@ -107,27 +96,12 @@ const toggledDebugFlag = (value: string, checked: boolean | undefined) => {
   });
 };
 
-// The kit asks for every event to be mapped; these report state the menu
-// doesn't need to store.
 const ignored = {
   Highlighted: () => undefined,
   RequestedQuery: () => undefined,
   Settled: () => undefined,
 };
 
-/**
- * Avatar dropdown menu for account-level actions.
- *
- * Contains two sub-menus:
- * - **Theme** — radio items to switch between `light`, `dark`, and `system`.
- *   The theme is the app's, so the menu shows the `theme` prop and asks for a
- *   change with `PickedTheme`.
- * - **Debug** — checkboxes to toggle simulation mode, OpenTelemetry tracing
- *   and, in development, forced feature flags. All are disabled until the
- *   debug settings have loaded.
- *
- * Also exposes a (currently no-op) "Log out" destructive menu item.
- */
 export const AccountMenuNoDeps = Html.component({
   name: "AccountMenu",
   props: Schema.Struct({ theme: Theme }),
@@ -403,9 +377,6 @@ export const AccountMenuNoDeps = Html.component({
   },
 });
 
-// The debug settings live in the browser's `localStorage`, so these Layers
-// stay off the server: it renders the caller's fallback and the browser
-// builds the menu after hydration.
 export const AccountMenu = Component.provide(
   AccountMenuNoDeps,
   Layer.mergeAll(GetDebugSettings.layer, SetDebugFlag.layer),
