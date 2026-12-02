@@ -207,15 +207,19 @@ describe("UserList", () => {
   });
 
   describe("Paging", () => {
+    const userName = (id: number) => `User ${String(id).padStart(2, "0")}`;
+
     const user = (id: number): User => ({
       id: Schema.decodeSync(UserId)(id),
-      name: `User ${String(id).padStart(2, "0")}`,
+      name: userName(id),
       username: `user${id}`,
       email: `user${id}@test.com`,
     });
 
-    const twelveUsers = Array.from({ length: 12 }, (_, index) =>
-      user(index + 1),
+    // Two full pages and two users on the third.
+    const threePagesOfUsers = Array.from(
+      { length: PAGE_SIZE * 2 + 2 },
+      (_, index) => user(index + 1),
     );
 
     const pagination = Locator.testId("pagination");
@@ -236,7 +240,7 @@ describe("UserList", () => {
       Effect.gen(function* () {
         const s = yield* makeScene();
 
-        s.loaded("users", twelveUsers)
+        s.loaded("users", threePagesOfUsers)
           .expect(rows)
           .toHaveCount(PAGE_SIZE)
           .expect(Locator.testId("pagination-page-1"))
@@ -252,7 +256,7 @@ describe("UserList", () => {
       Effect.gen(function* () {
         const s = yield* makeScene();
 
-        s.loaded("users", twelveUsers);
+        s.loaded("users", threePagesOfUsers);
         choosePage(3)(s)
           .expect(rows)
           .toHaveCount(2)
@@ -260,7 +264,7 @@ describe("UserList", () => {
           .toHaveAttribute("aria-current", "page")
           .expect(Locator.testId("pagination-next"))
           .toHaveAttribute("aria-disabled", "true");
-        assert.strictEqual(firstRow(s), "User 11");
+        assert.strictEqual(firstRow(s), userName(PAGE_SIZE * 2 + 1));
       }),
     );
 
@@ -268,12 +272,12 @@ describe("UserList", () => {
       Effect.gen(function* () {
         const s = yield* makeScene();
 
-        s.loaded("users", twelveUsers);
+        s.loaded("users", threePagesOfUsers);
         choosePage(2)(s);
-        assert.strictEqual(firstRow(s), "User 06");
+        assert.strictEqual(firstRow(s), userName(PAGE_SIZE + 1));
 
         s.click(sortName);
-        assert.strictEqual(firstRow(s), "User 01");
+        assert.strictEqual(firstRow(s), userName(1));
       }),
     );
 
@@ -289,7 +293,7 @@ describe("UserList", () => {
       Effect.gen(function* () {
         const s = yield* makeScene();
 
-        s.loaded("users", twelveUsers);
+        s.loaded("users", threePagesOfUsers);
         choosePage(9)(s)
           .expect(rows)
           .toHaveCount(2)
