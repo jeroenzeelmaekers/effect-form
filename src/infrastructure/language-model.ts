@@ -7,5 +7,5 @@ const AnthropicClientLive = AnthropicClient.layer({
 }).pipe(Layer.provide(FetchHttpClient.layer));
 
 export const LanguageModelLive = AnthropicLanguageModel.layer({
-  model: "claude-haiku-4-5",
+  model: "claude-haiku-5-5",
 }).pipe(Layer.provide(AnthropicClientLive));
