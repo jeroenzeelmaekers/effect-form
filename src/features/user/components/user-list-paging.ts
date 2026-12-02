@@ -1,4 +1,4 @@
-export const PAGE_SIZE = 5;
+export const PAGE_SIZE = 10;
 
 export const pageCountOf = (total: number) =>
   Math.max(1, Math.ceil(total / PAGE_SIZE));

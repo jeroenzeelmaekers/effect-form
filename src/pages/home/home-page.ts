@@ -1,7 +1,7 @@
-import { Command, Component, Head, Router, UiSchema } from "@effect/ui";
-import { Html, HtmlHead } from "@effect/ui/html";
 import { Effect, Layer, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
+import { Command, Component, Head, Router, UiSchema } from "effect/ui";
+import { Html, HtmlHead } from "effect/ui/html";
 
 import { Analytics } from "@/features/analytics/services/analytics";
 import { UserCreation } from "@/features/user/components/user-creation";

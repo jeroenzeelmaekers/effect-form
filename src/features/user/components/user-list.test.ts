@@ -1,8 +1,8 @@
-import { Component } from "@effect/ui";
-import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
-import { Locator } from "@effect/ui/testing";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
+import { Component } from "effect/ui";
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
 
 import { type User, UserId } from "@/features/user/domain/user";
 import {

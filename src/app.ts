@@ -1,3 +1,4 @@
+import { Effect, Predicate, Schema, Stream } from "effect";
 import {
   Command,
   Component,
@@ -5,9 +6,8 @@ import {
   Router,
   Subscription,
   UiSchema,
-} from "@effect/ui";
-import { Html, HtmlHead } from "@effect/ui/html";
-import { Effect, Predicate, Schema, Stream } from "effect";
+} from "effect/ui";
+import { Html, HtmlHead } from "effect/ui/html";
 
 import { AppShell } from "@/components/app-shell";
 import { CookieBanner } from "@/features/analytics/components/cookie-banner";

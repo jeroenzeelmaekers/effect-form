@@ -1,9 +1,9 @@
-import { Positioning } from "@effect/ui-kit";
-import { HtmlCommand } from "@effect/ui/html";
-import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
-import { Locator } from "@effect/ui/testing";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { HtmlCommand } from "effect/ui/html";
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { Positioning } from "effect/ui/kit";
+import { Locator } from "effect/ui/testing";
 
 import { UserFilter, UserFilterEvents } from "./user-filter";
 

@@ -1,15 +1,15 @@
+import { cn } from "cn";
+import { Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
+import { AsyncResult } from "effect/reactivity";
 import {
   Command,
   Component,
   Subscription,
   UiSchema,
   Validation,
-} from "@effect/ui";
-import { Select } from "@effect/ui-kit";
-import { Html, HtmlCommand } from "@effect/ui/html";
-import { cn } from "cn";
-import { Effect, Layer, Option, Predicate, Schema, Stream } from "effect";
-import { AsyncResult } from "effect/reactivity";
+} from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
+import { Select } from "effect/ui/kit";
 import { Check, ChevronDown } from "lucide";
 
 import { languages } from "@/features/language/domain/language";

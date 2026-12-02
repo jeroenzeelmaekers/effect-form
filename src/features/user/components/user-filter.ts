@@ -1,8 +1,8 @@
-import { Command, Mount, UiSchema } from "@effect/ui";
-import { Positioning } from "@effect/ui-kit";
-import { Html, HtmlCommand } from "@effect/ui/html";
 import { cn } from "cn";
 import { Schema } from "effect";
+import { Command, Mount, UiSchema } from "effect/ui";
+import { Html, HtmlCommand } from "effect/ui/html";
+import { Positioning } from "effect/ui/kit";
 import { X } from "lucide";
 
 import {

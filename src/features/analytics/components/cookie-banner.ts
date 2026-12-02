@@ -1,6 +1,6 @@
-import { Command, Component, UiSchema } from "@effect/ui";
-import { Html } from "@effect/ui/html";
 import { Effect, Layer, Schema } from "effect";
+import { Command, Component, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
 
 import { Analytics, Consent } from "@/features/analytics/services/analytics";
 import { Button } from "@/shared/ui/button";

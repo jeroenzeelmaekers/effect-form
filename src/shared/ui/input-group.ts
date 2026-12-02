@@ -1,6 +1,6 @@
-import type { Html } from "@effect/ui/html";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
+import type { Html } from "effect/ui/html";
 
 import { Button, type ButtonOptions } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";

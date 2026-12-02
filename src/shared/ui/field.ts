@@ -1,6 +1,6 @@
-import type { Html } from "@effect/ui/html";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
+import type { Html } from "effect/ui/html";
 
 import { booleanAttribute } from "@/shared/lib/utils";
 

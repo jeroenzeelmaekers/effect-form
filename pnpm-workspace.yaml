@@ -54,3 +54,9 @@ minimumReleaseAgeExclude:
   - playwright-core@1.65.0
   - "@ui-sdk/core@0.1.0-beta.23"
   - "@ui-sdk/web@0.1.0-beta.23"
+  - effect@4.2.0
+  - "@effect/ai-anthropic@4.2.0"
+  - "@effect/platform-node-shared@4.2.0"
+  - "@effect/platform-node@4.2.0"
+  - "@effect/ui-devtools@4.2.0"
+  - "@effect/vitest@4.2.0"

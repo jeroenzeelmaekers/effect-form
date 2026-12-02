@@ -1,8 +1,8 @@
 import "@ui-sdk/web/pagination";
 
-import { type Renderer, Router } from "@effect/ui";
-import { BrowserRouter, HtmlHydrate } from "@effect/ui/html";
 import { Effect, Layer } from "effect";
+import { type Renderer, Router } from "effect/ui";
+import { BrowserRouter, HtmlHydrate } from "effect/ui/html";
 
 import { App } from "@/app";
 import { DebugService } from "@/features/debug/services/debug-service";

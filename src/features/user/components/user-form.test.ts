@@ -1,8 +1,8 @@
-import { HtmlCommand } from "@effect/ui/html";
-import { HtmlLocator, HtmlScene } from "@effect/ui/html/testing";
-import { Locator, Story } from "@effect/ui/testing";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
+import { HtmlCommand } from "effect/ui/html";
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { Locator, Story } from "effect/ui/testing";
 
 import { type User, UserId } from "@/features/user/domain/user";
 import { NetworkError } from "@/shared/api/errors";

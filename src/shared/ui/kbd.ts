@@ -1,5 +1,5 @@
-import type { Html } from "@effect/ui/html";
 import { cn } from "cn";
+import type { Html } from "effect/ui/html";
 
 export const Kbd = <M>(
   h: Html.H<M>,

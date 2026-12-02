@@ -1,5 +1,5 @@
-import { Query } from "@effect/ui";
 import { Effect, Layer } from "effect";
+import { Query } from "effect/ui";
 
 import { DebugSettings } from "@/features/debug/domain/debug-settings";
 import { DebugService } from "@/features/debug/services/debug-service";

@@ -1,10 +1,10 @@
-import { Html } from "@effect/ui/html";
 import {
   paginationRange,
   type PaginationRangeItem,
 } from "@ui-sdk/core/pagination";
 import { cn } from "cn";
 import { Schema } from "effect";
+import { Html } from "effect/ui/html";
 import { ChevronLeft, ChevronRight, Ellipsis } from "lucide";
 
 import { Button } from "@/shared/ui/button";

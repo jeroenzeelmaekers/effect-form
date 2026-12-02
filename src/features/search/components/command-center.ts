@@ -1,8 +1,8 @@
-import { Command, Component, Router, UiSchema } from "@effect/ui";
-import { Dialog } from "@effect/ui-kit";
-import { Html, HtmlSubscription } from "@effect/ui/html";
 import { cn } from "cn";
 import { Effect, Layer, Option, Schema } from "effect";
+import { Command, Component, Router, UiSchema } from "effect/ui";
+import { Html, HtmlSubscription } from "effect/ui/html";
+import { Dialog } from "effect/ui/kit";
 import { LoaderCircle, Search, X } from "lucide";
 
 import { CommandService } from "@/features/search/services/command-service";

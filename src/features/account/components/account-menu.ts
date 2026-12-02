@@ -1,9 +1,9 @@
-import { Command, Component, UiSchema } from "@effect/ui";
-import { Avatar, Menu } from "@effect/ui-kit";
-import { Html } from "@effect/ui/html";
 import { cn } from "cn";
 import { Effect, Layer, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
+import { Command, Component, UiSchema } from "effect/ui";
+import { Html } from "effect/ui/html";
+import { Avatar, Menu } from "effect/ui/kit";
 import { Bug, Check, ChevronRight, Moon, Sun } from "lucide";
 
 import { DebugFlag } from "@/features/debug/domain/debug-settings";

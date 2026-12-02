@@ -1,5 +1,5 @@
-import { Query } from "@effect/ui";
 import { Effect, Layer, Schema } from "effect";
+import { Query } from "effect/ui";
 
 import { User, UsersTag } from "@/features/user/domain/user";
 import { UserService } from "@/features/user/services/user-service";

@@ -1,7 +1,7 @@
-import { Router } from "@effect/ui";
-import { Story } from "@effect/ui/testing";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { Router } from "effect/ui";
+import { Story } from "effect/ui/testing";
 
 import { AppRoute } from "@/routes";
 

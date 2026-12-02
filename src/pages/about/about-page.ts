@@ -1,6 +1,6 @@
-import { Head } from "@effect/ui";
-import { Html, HtmlHead } from "@effect/ui/html";
 import { Schema } from "effect";
+import { Head } from "effect/ui";
+import { Html, HtmlHead } from "effect/ui/html";
 
 export const AboutPage = Html.component({
   name: "AboutPage",

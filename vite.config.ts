@@ -1,8 +1,8 @@
 import path from "path";
 
 import { DevToolsVite } from "@effect/ui-devtools/node";
-import { plugin as effectUiServer } from "@effect/ui/html/HtmlServerVite";
 import tailwindcss from "@tailwindcss/vite";
+import { plugin as effectUiServer } from "effect/ui/html/HtmlServerVite";
 import { defineConfig, loadEnv, lazyPlugins } from "vite-plus";
 
 import fmt from "./.oxfmtrc.json";
