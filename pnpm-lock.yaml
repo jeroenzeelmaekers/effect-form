@@ -191,8 +191,8 @@ importers:
         specifier: ^1.85.0
         version: 1.85.0
       posthog-js:
-        specifier: ^1.456.2
-        version: 1.456.2
+        specifier: ^1.456.3
+        version: 1.456.3
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
@@ -1623,8 +1623,8 @@ packages:
     resolution: {integrity: sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==}
     engines: {node: ^10 || ^12 || >=14}
 
-  posthog-js@1.456.2:
-    resolution: {integrity: sha512-Bj7sLDxVphbV+lGC184qhuRGiTkCKfnuZSS7D3cjDUUwO4iXeDeDdA1fkAzvT28+CaSZ4+ltm87Cmby8GWFcLA==}
+  posthog-js@1.456.3:
+    resolution: {integrity: sha512-/zCr/7prp9tDCG8FVwkPcGKtbT8Cj+XIgvP3daJNWxehha4YPvleN90AhrvrXxxQgp5tyO5FP8jrut92KDpidg==}
     peerDependencies:
       '@types/react': '>=16.8.0'
       react: '>=16.8.0'
@@ -2746,7 +2746,7 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.3.0
 
-  posthog-js@1.456.2:
+  posthog-js@1.456.3:
     dependencies:
       '@posthog/browser-common': 0.14.2
       '@posthog/core': 1.69.6
