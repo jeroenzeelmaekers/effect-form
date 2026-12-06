@@ -5,6 +5,8 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   test: {
+    isolate: false,
+    pool: "threads",
     coverage: {
       provider: "v8",
       reporter: ["text", "json", "json-summary"],
