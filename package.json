@@ -12,7 +12,7 @@
   "dependencies": {
     "@effect/ai-anthropic": "4.2.0",
     "@tailwindcss/vite": "^4.3.5",
-    "@ui-sdk/core": "0.1.0-beta.23",
+    "@ui-sdk/core": "0.1.0-beta.24",
     "@ui-sdk/web": "0.1.0-beta.23",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
