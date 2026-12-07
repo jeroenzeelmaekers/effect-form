@@ -23,7 +23,7 @@
   },
   "devDependencies": {
     "@effect/platform-node": "4.2.0",
-    "@effect/tsgo": "0.74.1",
+    "@effect/tsgo": "0.74.4",
     "@effect/ui-devtools": "4.2.0",
     "@effect/vitest": "4.2.0",
     "@oxlint/plugins": "1.96.0",
